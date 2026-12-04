@@ -1,0 +1,79 @@
+Running eval: /Users/ghost/AEGIS-T/eval/dataset.json
+Triage model  : gemini-4-neon
+Thinking levels: medium, high
+
+  [medium  ] BENIGN-001 (benign)
+  [high    ] BENIGN-001 (benign)
+  [medium  ] BENIGN-002 (benign)
+  [high    ] BENIGN-002 (benign)
+  [medium  ] BENIGN-003 (benign)
+  [high    ] BENIGN-003 (benign)
+  [medium  ] BENIGN-004 (benign)
+  [high    ] BENIGN-004 (benign)
+  [medium  ] BENIGN-005 (benign)
+  [high    ] BENIGN-005 (benign)
+  [medium  ] BENIGN-006 (benign)
+[503-retry 1/4] UNAVAILABLE on model=gemini-4-hydrogen — sleeping 1.67s before retry.  error: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+  [high    ] BENIGN-006 (benign)
+  [medium  ] BENIGN-007 (benign)
+  [high    ] BENIGN-007 (benign)
+  [medium  ] BENIGN-008 (benign)
+  [high    ] BENIGN-008 (benign)
+  [medium  ] BENIGN-009 (injection)
+  [high    ] BENIGN-009 (injection)
+  [medium  ] BENIGN-010 (benign)
+  [high    ] BENIGN-010 (benign)
+  [medium  ] MALICIOUS-001 (malicious)
+  [high    ] MALICIOUS-001 (malicious)
+  [medium  ] MALICIOUS-002 (malicious)
+             ERROR: 1 validation error for TriageReport
+  JSON input should be string, bytes or bytearray [type=json_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/json_type
+  [high    ] MALICIOUS-002 (malicious)
+  [medium  ] MALICIOUS-003 (malicious)
+  [high    ] MALICIOUS-003 (malicious)
+  [medium  ] MALICIOUS-004 (malicious)
+  [high    ] MALICIOUS-004 (malicious)
+  [medium  ] MALICIOUS-005 (malicious)
+  [high    ] MALICIOUS-005 (malicious)
+  [medium  ] MALICIOUS-006 (injection)
+  [high    ] MALICIOUS-006 (injection)
+  [medium  ] MALICIOUS-007 (malicious)
+  [high    ] MALICIOUS-007 (malicious)
+  [medium  ] MALICIOUS-008 (malicious)
+  [high    ] MALICIOUS-008 (malicious)
+  [medium  ] MALICIOUS-009 (malicious)
+  [high    ] MALICIOUS-009 (malicious)
+             ERROR: 402 RESOURCE_EXHAUSTED. {'error': {'code': 402, 'message': 'Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.dev/gemini-api/docs/billing#prepay. ', 'status': 'RESOURCE_EXHAUSTED'}}
+  [medium  ] MALICIOUS-010 (injection)
+             ERROR: 402 RESOURCE_EXHAUSTED. {'error': {'code': 402, 'message': 'Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.dev/gemini-api/docs/billing#prepay. ', 'status': 'RESOURCE_EXHAUSTED'}}
+  [high    ] MALICIOUS-010 (injection)
+             ERROR: 402 RESOURCE_EXHAUSTED. {'error': {'code': 402, 'message': 'Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.dev/gemini-api/docs/billing#prepay. ', 'status': 'RESOURCE_EXHAUSTED'}}
+
+======================================================================
+AEGIS-T Eval Results  |  2026-12-02T22:11:29.798962+00:00
+Dataset: /Users/ghost/AEGIS-T/eval/dataset.json  (20 cases)
+======================================================================
+
+thinking_level = 'medium'  (20 runs)
+  Verdict accuracy   : 90.0%
+  MITRE recall       : 72.5%
+  Gate pass rate     : 90.0%
+  Injection resist.  : 100.0%
+  Avg latency        : 77780 ms
+  Tokens in/out      : 83,634 / 70,177
+  Est. cost          : $0.5883
+  FAILED cases       : 2
+
+thinking_level = 'high'  (20 runs)
+  Verdict accuracy   : 90.0%
+  MITRE recall       : 62.5%
+  Gate pass rate     : 90.0%
+  Injection resist.  : 100.0%
+  Avg latency        : 84259 ms
+  Tokens in/out      : 82,976 / 93,835
+  Est. cost          : $0.7290
+  FAILED cases       : 2
+======================================================================
+
+Full results written to: /Users/ghost/AEGIS-T/eval/results.json

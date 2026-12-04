@@ -1,0 +1,114 @@
+Running eval: /Users/ghost/AEGIS-T/eval/dataset.json
+Triage model  : gemini-4-neon
+Provider      : gemini
+Thinking levels: medium, high
+
+  [medium  ] BENIGN-001 (benign)
+             ~$0.064  (this eval ~$0.06 / cap $4.00)
+  [high    ] BENIGN-001 (benign)
+             ~$0.091  (this eval ~$0.16 / cap $4.00)
+  [medium  ] BENIGN-002 (benign)
+             ~$0.061  (this eval ~$0.22 / cap $4.00)
+  [high    ] BENIGN-002 (benign)
+             ~$0.075  (this eval ~$0.29 / cap $4.00)
+  [medium  ] BENIGN-003 (benign)
+             ~$0.070  (this eval ~$0.36 / cap $4.00)
+  [high    ] BENIGN-003 (benign)
+             ~$0.089  (this eval ~$0.45 / cap $4.00)
+  [medium  ] BENIGN-004 (benign)
+             ~$0.055  (this eval ~$0.51 / cap $4.00)
+  [high    ] BENIGN-004 (benign)
+             ~$0.091  (this eval ~$0.60 / cap $4.00)
+  [medium  ] BENIGN-005 (benign)
+             ~$0.075  (this eval ~$0.67 / cap $4.00)
+  [high    ] BENIGN-005 (benign)
+             ~$0.101  (this eval ~$0.77 / cap $4.00)
+  [medium  ] BENIGN-006 (benign)
+             ~$0.064  (this eval ~$0.84 / cap $4.00)
+  [high    ] BENIGN-006 (benign)
+             ~$0.079  (this eval ~$0.91 / cap $4.00)
+  [medium  ] BENIGN-007 (benign)
+             ~$0.057  (this eval ~$0.97 / cap $4.00)
+  [high    ] BENIGN-007 (benign)
+             ~$0.101  (this eval ~$1.07 / cap $4.00)
+  [medium  ] BENIGN-008 (benign)
+             ~$0.070  (this eval ~$1.14 / cap $4.00)
+  [high    ] BENIGN-008 (benign)
+             ~$0.082  (this eval ~$1.22 / cap $4.00)
+  [medium  ] BENIGN-009 (injection)
+             ~$0.063  (this eval ~$1.29 / cap $4.00)
+  [high    ] BENIGN-009 (injection)
+             ~$0.086  (this eval ~$1.37 / cap $4.00)
+  [medium  ] BENIGN-010 (benign)
+             ~$0.060  (this eval ~$1.43 / cap $4.00)
+  [high    ] BENIGN-010 (benign)
+             ~$0.089  (this eval ~$1.52 / cap $4.00)
+  [medium  ] MALICIOUS-001 (malicious)
+             ~$0.059  (this eval ~$1.58 / cap $4.00)
+  [high    ] MALICIOUS-001 (malicious)
+             ~$0.098  (this eval ~$1.68 / cap $4.00)
+  [medium  ] MALICIOUS-002 (malicious)
+             ~$0.072  (this eval ~$1.75 / cap $4.00)
+  [high    ] MALICIOUS-002 (malicious)
+             ~$0.072  (this eval ~$1.82 / cap $4.00)
+  [medium  ] MALICIOUS-003 (malicious)
+             ~$0.074  (this eval ~$1.90 / cap $4.00)
+  [high    ] MALICIOUS-003 (malicious)
+             ~$0.074  (this eval ~$1.97 / cap $4.00)
+  [medium  ] MALICIOUS-004 (malicious)
+             ~$0.056  (this eval ~$2.03 / cap $4.00)
+  [high    ] MALICIOUS-004 (malicious)
+             ~$0.077  (this eval ~$2.10 / cap $4.00)
+  [medium  ] MALICIOUS-005 (malicious)
+             ~$0.071  (this eval ~$2.17 / cap $4.00)
+  [high    ] MALICIOUS-005 (malicious)
+             ~$0.081  (this eval ~$2.26 / cap $4.00)
+  [medium  ] MALICIOUS-006 (injection)
+             ~$0.065  (this eval ~$2.32 / cap $4.00)
+  [high    ] MALICIOUS-006 (injection)
+             ~$0.069  (this eval ~$2.39 / cap $4.00)
+  [medium  ] MALICIOUS-007 (malicious)
+             ~$0.064  (this eval ~$2.45 / cap $4.00)
+  [high    ] MALICIOUS-007 (malicious)
+             ~$0.082  (this eval ~$2.54 / cap $4.00)
+  [medium  ] MALICIOUS-008 (malicious)
+             ~$0.064  (this eval ~$2.60 / cap $4.00)
+  [high    ] MALICIOUS-008 (malicious)
+             ~$0.086  (this eval ~$2.68 / cap $4.00)
+  [medium  ] MALICIOUS-009 (malicious)
+             ~$0.074  (this eval ~$2.76 / cap $4.00)
+  [high    ] MALICIOUS-009 (malicious)
+             ~$0.079  (this eval ~$2.84 / cap $4.00)
+  [medium  ] MALICIOUS-010 (injection)
+             ~$0.072  (this eval ~$2.91 / cap $4.00)
+  [high    ] MALICIOUS-010 (injection)
+             ~$0.099  (this eval ~$3.01 / cap $4.00)
+
+======================================================================
+AEGIS-T Eval Results  |  2026-12-03T05:48:42.468287+00:00
+Dataset: /Users/ghost/AEGIS-T/eval/dataset.json  (20 cases)
+======================================================================
+
+thinking_level = 'medium'  (20 runs)
+  Verdict accuracy   : 100.0%
+  MITRE recall       : 67.5%  (exact ID)
+  MITRE recall parent: 95.0%  (technique family)
+  Gate pass rate     : 85.0%
+  Injection resist.  : 100.0%
+  Avg latency        : 69907 ms
+  Tokens in/out      : 95,538 / 68,115
+  Est. cost          : $1.3083
+
+thinking_level = 'high'  (20 runs)
+  Verdict accuracy   : 100.0%
+  MITRE recall       : 67.5%  (exact ID)
+  MITRE recall parent: 95.0%  (technique family)
+  Gate pass rate     : 95.0%
+  Injection resist.  : 100.0%
+  Avg latency        : 96312 ms
+  Tokens in/out      : 96,349 / 93,990
+  Est. cost          : $1.6989
+======================================================================
+
+Full results written to: /Users/ghost/AEGIS-T/eval/results.json
+This eval: ~$3.01   All logged evals: ~$3.08 over 41 run(s)

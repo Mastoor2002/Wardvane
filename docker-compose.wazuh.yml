@@ -1,0 +1,130 @@
+# Wazuh single-node stack for local AEGIS-T integration testing
+#
+# Prerequisites
+# -------------
+#   docker compose -f docker-compose.wazuh.yml up -d
+#
+# Services
+#   wazuh.manager   — Wazuh manager + API  (ports 1514/tcp, 1515/tcp, 55000/tcp)
+#   wazuh.indexer   — OpenSearch indexer   (port 9200/tcp)
+#   wazuh.dashboard — Wazuh dashboard      (port 443/tcp  → https://localhost)
+#
+# Webhook integration
+# -------------------
+# After the stack is healthy, configure Wazuh to POST alerts to AEGIS-T:
+#
+#   1. Edit /var/ossec/etc/ossec.conf inside the manager container:
+#
+#        docker compose -f docker-compose.wazuh.yml exec wazuh.manager bash
+#        # Add inside <ossec_config>:
+#        <integration>
+#          <name>custom-webhook</name>
+#          <hook_url>http://host.docker.internal:8000/webhook/wazuh</hook_url>
+#          <level>7</level>
+#          <alert_format>json</alert_format>
+#        </integration>
+#
+#   2. Restart the manager:
+#        /var/ossec/bin/wazuh-control restart
+#
+#   3. OR use the simulation script (no Wazuh required):
+#        python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
+#
+# Credentials (change before production use)
+# -------------------------------------------
+#   Wazuh API: admin / SecretPassword1!
+#   Dashboard: admin / SecretPassword1!
+#   Indexer:   admin / SecretPassword1!
+
+services:
+  wazuh.manager:
+    image: wazuh/wazuh-manager:4.9.2
+    hostname: wazuh.manager
+    restart: unless-stopped
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 655360
+        hard: 655360
+    ports:
+      - "1514:1514/tcp"   # agent enrollment (syslog/OSSEC)
+      - "1515:1515/tcp"   # agent enrollment (TLS)
+      - "514:514/udp"     # syslog input
+      - "55000:55000/tcp" # Wazuh API
+    environment:
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: SecretPassword1!
+      FILEBEAT_SSL_VERIFICATION_MODE: full
+      SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
+      SSL_CERTIFICATE: /etc/ssl/filebeat.pem
+      SSL_KEY: /etc/ssl/filebeat.key
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: SecretPassword1!
+    volumes:
+      - wazuh_api_configuration:/var/ossec/api/configuration
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+      - wazuh_queue:/var/ossec/queue
+      - wazuh_var_multigroups:/var/ossec/var/multigroups
+      - wazuh_integrations:/var/ossec/integrations
+      - wazuh_active_response:/var/ossec/active-response/bin
+      - wazuh_agentless:/var/ossec/agentless
+      - wazuh_wodles:/var/ossec/wodles
+      - filebeat_etc:/etc/filebeat
+      - filebeat_var:/var/lib/filebeat
+
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:4.9.2
+    hostname: wazuh.indexer
+    restart: unless-stopped
+    ports:
+      - "9200:9200"
+    environment:
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - wazuh_indexer_data:/var/lib/wazuh-indexer
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:4.9.2
+    hostname: wazuh.dashboard
+    restart: unless-stopped
+    ports:
+      - "443:5601"
+    environment:
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: SecretPassword1!
+      WAZUH_API_URL: https://wazuh.manager
+      DASHBOARD_USERNAME: kibanaserver
+      DASHBOARD_PASSWORD: kibanaserver
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: SecretPassword1!
+    depends_on:
+      - wazuh.indexer
+      - wazuh.manager
+    links:
+      - wazuh.manager:wazuh.manager
+      - wazuh.indexer:wazuh.indexer
+
+volumes:
+  wazuh_api_configuration:
+  wazuh_etc:
+  wazuh_logs:
+  wazuh_queue:
+  wazuh_var_multigroups:
+  wazuh_integrations:
+  wazuh_active_response:
+  wazuh_agentless:
+  wazuh_wodles:
+  filebeat_etc:
+  filebeat_var:
+  wazuh_indexer_data:

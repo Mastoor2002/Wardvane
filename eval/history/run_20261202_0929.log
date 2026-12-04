@@ -1,0 +1,20 @@
+Running eval: /Users/ghost/AEGIS-T/eval/dataset.json
+Triage model  : gemini-4-neon
+Thinking levels: medium, high
+
+  [medium  ] BENIGN-001 (benign)
+  [high    ] BENIGN-001 (benign)
+  [medium  ] BENIGN-002 (benign)
+  [high    ] BENIGN-002 (benign)
+  [medium  ] BENIGN-003 (benign)
+  [high    ] BENIGN-003 (benign)
+  [medium  ] BENIGN-004 (benign)
+  [high    ] BENIGN-004 (benign)
+  [medium  ] BENIGN-005 (benign)
+  [high    ] BENIGN-005 (benign)
+  [medium  ] BENIGN-006 (benign)
+  [high    ] BENIGN-006 (benign)
+  [medium  ] BENIGN-007 (benign)
+  [high    ] BENIGN-007 (benign)
+  [medium  ] BENIGN-008 (benign)
+  [high    ] BENIGN-008 (benign)
