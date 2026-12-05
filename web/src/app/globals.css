@@ -2,13 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground: #e2e8f0;
-  --background: #020617;
+@layer base {
+  html { background: theme("colors.paper"); color: theme("colors.ink.DEFAULT"); }
+  body { font-family: theme("fontFamily.sans"); font-feature-settings: "tnum" 1; }
+  :focus-visible { outline: 2px solid theme("colors.focus"); outline-offset: 2px; border-radius: 3px; }
+  ::selection { background: theme("colors.marker.DEFAULT"); }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+@layer components {
+  /* Highlighter mark for cited evidence inside raw telemetry. */
+  .evidence-mark {
+    background: linear-gradient(transparent 12%, theme("colors.marker.DEFAULT") 12%, theme("colors.marker.DEFAULT") 88%, transparent 88%);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding: 0 0.15em;
+    border-bottom: 1.5px solid theme("colors.marker.edge");
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+  .evidence-mark[data-active="true"] {
+    background: theme("colors.marker.strong");
+    box-shadow: 0 0 0 2px theme("colors.marker.edge");
+  }
+  .cite-ref {
+    font-family: theme("fontFamily.sans");
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: theme("colors.marker.edge");
+    vertical-align: super;
+    margin-left: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }

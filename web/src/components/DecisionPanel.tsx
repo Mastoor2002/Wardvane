@@ -3,117 +3,91 @@
 import { useState } from "react";
 import type { AnalystDecision, Job } from "@/lib/types";
 import { submitDecision } from "@/lib/api";
+import { DECISIONS, decisionLabel, formatTime } from "@/lib/format";
 
 interface Props {
   job: Job;
   onDecision: (updated: Job) => void;
 }
 
-const DECISIONS: { value: AnalystDecision; label: string; style: string }[] = [
-  {
-    value: "APPROVE_SIGMA",
-    label: "Approve Sigma",
-    style: "bg-green-800 hover:bg-green-700 text-green-100 border border-green-600",
-  },
-  {
-    value: "ESCALATE",
-    label: "Escalate",
-    style: "bg-orange-800 hover:bg-orange-700 text-orange-100 border border-orange-600",
-  },
-  {
-    value: "MARK_FALSE_POSITIVE",
-    label: "False Positive",
-    style: "bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-500",
-  },
-  {
-    value: "CLOSE",
-    label: "Close",
-    style: "bg-blue-900 hover:bg-blue-800 text-blue-200 border border-blue-700",
-  },
-];
-
-const DECISION_STYLES: Record<string, string> = {
-  APPROVE_SIGMA:       "text-green-400",
-  ESCALATE:            "text-orange-400",
-  MARK_FALSE_POSITIVE: "text-slate-400",
-  CLOSE:               "text-blue-400",
-};
-
 export default function DecisionPanel({ job, onDecision }: Props) {
   const [analystId, setAnalystId] = useState("");
   const [note, setNote] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const existing = job.analyst_decision;
-
-  const handleDecision = async (decision: AnalystDecision) => {
-    setLoading(true);
+  const decide = async (decision: AnalystDecision) => {
+    setPending(decision);
     setError(null);
     try {
-      const updated = await submitDecision(job.job_id, decision, analystId, note);
-      onDecision(updated);
+      onDecision(await submitDecision(job.job_id, decision, analystId, note));
+      setNote("");
     } catch (err) {
-      setError(String(err));
+      setError(`The decision was not saved. ${String(err)}`);
     } finally {
-      setLoading(false);
+      setPending(null);
     }
   };
 
+  const recorded = decisionLabel(job.analyst_decision);
+
   return (
-    <div className="rounded border border-slate-700 bg-slate-900 p-4 space-y-4">
-      <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">
-        Analyst Review
-      </h3>
+    <section aria-labelledby="decision-heading" className="rounded-lg border border-rule bg-surface p-4">
+      <h2 id="decision-heading" className="text-sm font-semibold text-ink">Your decision</h2>
 
-      {existing ? (
-        <div className="rounded border border-slate-600 bg-slate-800 p-3">
-          <p className="text-xs text-slate-400">Decision recorded</p>
-          <p className={`text-base font-bold mt-0.5 ${DECISION_STYLES[existing] ?? "text-slate-200"}`}>
-            {existing.replace(/_/g, " ")}
+      {recorded && (
+        <div className="mt-3 rounded-md bg-paper px-3 py-2">
+          <p className="text-sm font-semibold text-ink">{recorded}</p>
+          <p className="text-xs text-ink-soft">
+            {job.analyst_id ? `${job.analyst_id}, ` : ""}
+            {formatTime(job.analyst_decision_at)}
           </p>
-          {job.analyst_id && (
-            <p className="text-xs text-slate-500 mt-1">by {job.analyst_id}</p>
-          )}
-          {job.analyst_note && (
-            <p className="text-xs text-slate-400 mt-1 italic">{job.analyst_note}</p>
-          )}
+          {job.analyst_note && <p className="mt-1 text-xs text-ink-soft">{job.analyst_note}</p>}
         </div>
-      ) : null}
+      )}
 
-      <div className="space-y-2">
-        <input
-          type="text"
-          placeholder="Analyst ID (optional)"
-          value={analystId}
-          onChange={(e) => setAnalystId(e.target.value)}
-          className="w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
-        />
-        <textarea
-          placeholder="Note (optional)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          className="w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 resize-none"
-        />
+      <div className="mt-3 space-y-2">
+        <label className="block">
+          <span className="text-xs text-ink-soft">Analyst</span>
+          <input
+            value={analystId}
+            onChange={(e) => setAnalystId(e.target.value)}
+            placeholder="Your name or ID"
+            className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint"
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs text-ink-soft">Note</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            placeholder="Why you decided this"
+            className="mt-1 w-full resize-none rounded-md border border-rule bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint"
+          />
+        </label>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        {DECISIONS.map((d) => (
+      <div className="mt-3 flex flex-col gap-2">
+        {DECISIONS.map((d, i) => (
           <button
             key={d.value}
-            onClick={() => handleDecision(d.value)}
-            disabled={loading}
-            className={`rounded px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${d.style}`}
+            type="button"
+            disabled={pending !== null}
+            onClick={() => decide(d.value as AnalystDecision)}
+            className={`rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
+              i === 0
+                ? "bg-ink text-white hover:bg-ink/90"
+                : d.value === "ESCALATE"
+                ? "border border-sev-critical/40 text-sev-critical hover:bg-failed-tint"
+                : "border border-rule text-ink hover:bg-paper"
+            }`}
           >
-            {d.label}
+            {pending === d.value ? "Saving" : d.action}
           </button>
         ))}
       </div>
-
-      {error && (
-        <p className="text-xs text-red-400 mt-1">{error}</p>
-      )}
-    </div>
+      {error && <p className="mt-2 text-xs text-failed">{error}</p>}
+    </section>
   );
 }

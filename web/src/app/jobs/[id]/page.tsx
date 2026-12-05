@@ -1,284 +1,268 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { fetchJob } from "@/lib/api";
+import { useParams, useRouter } from "next/navigation";
+import { fetchJob, submitAlert } from "@/lib/api";
 import type { Job } from "@/lib/types";
-import StatusBadge from "@/components/StatusBadge";
 import SeverityBadge from "@/components/SeverityBadge";
-import MitreBadge from "@/components/MitreBadge";
-import CitationList from "@/components/CitationList";
-import SigmaViewer from "@/components/SigmaViewer";
-import MetricsBar from "@/components/MetricsBar";
+import StatusBadge from "@/components/StatusBadge";
+import KillChain from "@/components/KillChain";
+import EvidenceView from "@/components/EvidenceView";
+import GatePanel from "@/components/GatePanel";
 import DecisionPanel from "@/components/DecisionPanel";
+import SigmaViewer from "@/components/SigmaViewer";
+import IocTable from "@/components/IocTable";
+import PipelineProgress from "@/components/PipelineProgress";
+import { SEVERITY_META, formatSeconds, formatTime, isRunning, severityOf } from "@/lib/format";
 
-export default function JobDetailPage() {
+const POLL_MS = 1500;
+
+export default function ReportPage() {
   const params = useParams();
-  const id = Array.isArray(params.id) ? params.id[0] : (params.id ?? "");
-
+  const id = Array.isArray(params.id) ? params.id[0] : params.id ?? "";
   const [job, setJob] = useState<Job | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const running = useRef(true);
+
+  // Load the job, then keep polling while the pipeline is still running.
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    fetchJob(id)
-      .then((data) => { if (!cancelled) setJob(data); })
-      .catch((err) => { if (!cancelled) setError(String(err)); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      try {
+        const j = await fetchJob(id);
+        if (cancelled) return;
+        setJob(j);
+        setError(null);
+        running.current = isRunning(j.status);
+      } catch (e) {
+        if (!cancelled) setError(String(e));
+      }
+      if (!cancelled && running.current) timer = setTimeout(load, POLL_MS);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [id]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 text-slate-400 text-sm py-12">
-        <div className="w-4 h-4 border-2 border-slate-500 border-t-blue-400 rounded-full animate-spin" />
-        Loading job {id}…
-      </div>
-    );
-  }
 
   if (error) {
     return (
       <div className="space-y-4">
-        <Link href="/" className="text-sm text-blue-400 hover:text-blue-300">← Back to queue</Link>
-        <div className="rounded border border-red-800 bg-red-950 p-4 text-sm text-red-300">
-          {error}
+        <BackLink />
+        <div className="rounded-lg border border-failed/40 bg-failed-tint p-4 text-sm text-failed">
+          This report could not be loaded. {error}
         </div>
       </div>
     );
   }
-
-  if (!job) return null;
+  if (!job) return <p className="py-10 text-sm text-ink-soft">Loading report</p>;
+  if (isRunning(job.status) || (job.status === "FAILED" && !job.triage_report)) {
+    return <PendingView job={job} />;
+  }
 
   const report = job.triage_report;
-  const iocs = job.iocs ?? report?.iocs;
-  const enrichment = job.enrichment ?? report?.enrichment;
+  const errors = job.verification_errors ?? report?.verification_errors ?? [];
   const citations = report?.citations ?? [];
-  const verificationErrors = job.verification_errors ?? report?.verification_errors ?? [];
-  const verifiedCitations = citations.filter(
-    (c) => !verificationErrors.some((e) => e.includes(c.artifact))
-  );
+  const sev = severityOf(report?.severity);
+  const [headline, rest] = splitSummary(report?.summary ?? "");
+  const raw = (job.raw_log ?? {}) as Record<string, unknown>;
+  const context = [
+    ["Host", raw.computer],
+    ["User", raw.user],
+    ["Source", raw.source],
+    ["Observed", raw.timestamp],
+  ].filter(([, v]) => typeof v === "string" && v) as [string, string][];
 
   return (
-    <div className="space-y-6">
-      {/* Nav */}
-      <Link href="/" className="inline-flex items-center text-sm text-blue-400 hover:text-blue-300 gap-1">
-        ← Back to queue
-      </Link>
+    <div className="space-y-8">
+      <BackLink />
 
-      {/* Header */}
-      <div className="rounded border border-slate-700 bg-slate-900 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-xs text-slate-500 uppercase tracking-wider">Alert ID</p>
-            <p className="font-mono text-sm text-slate-200 break-all">{job.alert_id}</p>
-            <p className="font-mono text-xs text-slate-600">{job.job_id}</p>
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
-            <StatusBadge status={job.status} />
-            {report?.severity && <SeverityBadge severity={report.severity} />}
-          </div>
+      <header className="relative overflow-hidden rounded-lg border border-rule bg-surface px-6 pb-6 pt-5">
+        <span className={`absolute inset-x-0 top-0 h-1 ${sev ? SEVERITY_META[sev].bar : "bg-rule"}`} aria-hidden />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <SeverityBadge severity={report?.severity} size="lg" />
+          <span className="font-mono text-sm font-semibold text-ink">{job.alert_id}</span>
+          <StatusBadge status={job.status} />
         </div>
-      </div>
-
-      {/* Metrics */}
-      <MetricsBar
-        latencyMs={job.latency_ms}
-        iocCount={iocs?.iocs?.length ?? 0}
-        citationCount={citations.length}
-        verifiedCount={verifiedCitations.length}
-        verificationErrors={verificationErrors}
-      />
-
-      {/* Error / failure message */}
-      {job.error_message && (
-        <div className="rounded border border-red-800 bg-red-950 p-4 text-sm text-red-300">
-          <p className="font-semibold mb-1">Pipeline error</p>
-          {job.error_message}
-        </div>
-      )}
+        <h1 className="mt-3 max-w-[62rem] text-lg font-semibold text-ink [overflow-wrap:anywhere] sm:text-xl sm:leading-8">
+          {headline || job.error_message || "Triage report not available yet."}
+        </h1>
+        {rest && <p className="mt-2 max-w-[62rem] text-sm text-ink-soft [overflow-wrap:anywhere]">{rest}</p>}
+        {context.length > 0 && (
+          <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+            {context.map(([k, v]) => (
+              <div key={k} className="flex gap-1.5">
+                <dt className="text-ink-faint">{k}</dt>
+                <dd className="font-mono text-ink-soft">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {report && (
+          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="border-l-[3px] border-ink pl-4">
+              <p className="text-xs font-medium text-ink-soft">Recommended action</p>
+              <p className="mt-0.5 text-sm text-ink [overflow-wrap:anywhere]">{report.recommended_action}</p>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium text-ink-soft">Kill-chain stage</p>
+              <KillChain stage={report.kill_chain_stage} />
+            </div>
+          </div>
+        )}
+      </header>
 
       {report && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left column — main triage detail */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Summary */}
-            <Section title="Executive Summary">
-              <p className="text-sm text-slate-300 leading-relaxed">{report.summary}</p>
-              <p className="text-xs text-slate-500 mt-2">
-                Kill-chain stage:{" "}
-                <span className="text-slate-300 font-medium">{report.kill_chain_stage}</span>
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                Recommended action:{" "}
-                <span className="text-slate-300">{report.recommended_action}</span>
-              </p>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+          <div className="min-w-0 space-y-10">
+            <div className="lg:hidden">
+              <GatePanel status={job.status} citations={citations} verificationErrors={errors} />
+            </div>
+            <Section
+              title="Evidence"
+              note="Each highlight is a value the model cited, found in the raw alert. Hover a citation to locate it."
+            >
+              <EvidenceView rawLog={job.raw_log} citations={citations} verificationErrors={errors} />
             </Section>
 
-            {/* MITRE ATT&CK */}
-            <Section title="MITRE ATT&CK Techniques">
-              {report.mitre_techniques.length > 0 ? (
-                <div className="space-y-2">
+            <Section title="ATT&CK techniques">
+              {report.mitre_techniques.length ? (
+                <ul className="divide-y divide-rule-soft rounded-lg border border-rule bg-surface">
                   {report.mitre_techniques.map((t) => (
-                    <div
-                      key={t.technique_id}
-                      className="flex items-start gap-3 rounded border border-slate-700 bg-slate-800 p-3"
-                    >
-                      <span className="font-mono text-xs font-bold text-purple-300 shrink-0 mt-0.5">
+                    <li key={t.technique_id} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto]">
+                      <a
+                        href={`https://attack.mitre.org/techniques/${t.technique_id.replace(".", "/")}/`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-[0.8125rem] font-semibold text-ink underline decoration-rule underline-offset-4 hover:decoration-ink"
+                      >
                         {t.technique_id}
+                      </a>
+                      <span className="min-w-0">
+                        <span className="text-sm text-ink">{t.technique_name}</span>
+                        <span className="ml-2 text-xs text-ink-faint">{t.tactic}</span>
                       </span>
-                      <div>
-                        <p className="text-sm text-slate-200">{t.technique_name}</p>
-                        <p className="text-xs text-slate-500">
-                          {t.tactic} · {Math.round(t.confidence * 100)}% confidence
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-slate-500 text-sm">No MITRE techniques mapped.</p>
-              )}
-            </Section>
-
-            {/* Evidence citations */}
-            <Section title={`Evidence Citations (${verifiedCitations.length}/${citations.length} verified)`}>
-              <CitationList
-                citations={citations}
-                verificationErrors={verificationErrors}
-              />
-            </Section>
-
-            {/* Sigma rule */}
-            <Section title="Sigma Detection Rule">
-              <SigmaViewer sigmaYaml={report.sigma_rule} alertId={job.alert_id} />
-            </Section>
-
-            {/* IOCs */}
-            {iocs && iocs.iocs.length > 0 && (
-              <Section title={`Extracted IOCs (${iocs.iocs.length})`}>
-                <div className="overflow-x-auto rounded border border-slate-700">
-                  <table className="min-w-full text-xs">
-                    <thead className="bg-slate-800 text-slate-400 uppercase tracking-wider">
-                      <tr>
-                        <th className="px-3 py-2 text-left">Type</th>
-                        <th className="px-3 py-2 text-left">Value</th>
-                        <th className="px-3 py-2 text-left">Confidence</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800 bg-slate-900">
-                      {iocs.iocs.map((ioc, i) => (
-                        <tr key={i}>
-                          <td className="px-3 py-2 text-slate-400">{ioc.ioc_type}</td>
-                          <td className="px-3 py-2 font-mono text-slate-200 break-all">{ioc.value}</td>
-                          <td className="px-3 py-2 text-slate-400">
-                            {Math.round(ioc.confidence * 100)}%
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Section>
-            )}
-
-            {/* Enrichment */}
-            {enrichment && (
-              <Section title="Threat Intelligence Enrichment">
-                {enrichment.virustotal.length > 0 && (
-                  <div className="space-y-2 mb-4">
-                    <p className="text-xs text-slate-500 uppercase tracking-wider">VirusTotal</p>
-                    {enrichment.virustotal.map((vt, i) => (
-                      <div key={i} className="rounded border border-slate-700 bg-slate-800 p-3 text-xs">
-                        <p className="font-mono text-slate-300 break-all">{vt.ioc_value}</p>
-                        {vt.offline ? (
-                          <p className="text-slate-500 mt-1">Offline mode — no data</p>
-                        ) : vt.vt_stats ? (
-                          <div className="flex gap-3 mt-1">
-                            <span className="text-red-400">malicious: {vt.vt_stats.malicious}</span>
-                            <span className="text-yellow-400">suspicious: {vt.vt_stats.suspicious}</span>
-                            <span className="text-green-400">harmless: {vt.vt_stats.harmless}</span>
-                          </div>
-                        ) : null}
-                        {vt.error && <p className="text-red-400 mt-1">{vt.error}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {enrichment.abuseipdb.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs text-slate-500 uppercase tracking-wider">AbuseIPDB</p>
-                    {enrichment.abuseipdb.map((ab, i) => (
-                      <div key={i} className="rounded border border-slate-700 bg-slate-800 p-3 text-xs">
-                        <p className="font-mono text-slate-300">{ab.ioc_value}</p>
-                        {!ab.offline && (
-                          <p className="text-slate-400 mt-1">
-                            Abuse score: <span className="text-orange-400">{ab.abuse_confidence_score}%</span>
-                            {ab.country_code && ` · ${ab.country_code}`}
-                            {ab.isp && ` · ${ab.isp}`}
-                          </p>
-                        )}
-                        {ab.error && <p className="text-red-400 mt-1">{ab.error}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Section>
-            )}
-
-            {/* Verification errors */}
-            {verificationErrors.length > 0 && (
-              <Section title="Verification Errors">
-                <ul className="space-y-1">
-                  {verificationErrors.map((e, i) => (
-                    <li key={i} className="text-xs text-yellow-300 bg-yellow-950 rounded border border-yellow-800 px-3 py-2">
-                      {e}
+                      <span className="col-start-2 text-xs tabular-nums text-ink-soft sm:col-start-auto">{Math.round(t.confidence * 100)}% confidence</span>
                     </li>
                   ))}
                 </ul>
-              </Section>
-            )}
-          </div>
-
-          {/* Right column — decision panel + summary badges */}
-          <div className="space-y-6">
-            <Section title="MITRE Overview">
-              <MitreBadge techniques={report.mitre_techniques} />
+              ) : (
+                <p className="text-sm text-ink-soft">No techniques mapped.</p>
+              )}
             </Section>
 
-            <DecisionPanel job={job} onDecision={setJob} />
-          </div>
-        </div>
-      )}
+            <Section title="Detection rule" note="A Sigma rule for catching this activity again.">
+              <SigmaViewer sigmaYaml={report.sigma_rule} alertId={job.alert_id} />
+            </Section>
 
-      {/* No report yet */}
-      {!report && !job.error_message && (
-        <div className="rounded border border-slate-700 bg-slate-900 p-8 text-center text-slate-500 text-sm">
-          Triage report not yet available. Status: {job.status}
+            <Section title="Indicators">
+              <IocTable iocs={job.iocs ?? report.iocs} enrichment={job.enrichment ?? report.enrichment} />
+            </Section>
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+            <div className="hidden lg:block">
+              <GatePanel status={job.status} citations={citations} verificationErrors={errors} />
+            </div>
+            <DecisionPanel job={job} onDecision={setJob} />
+            <dl className="space-y-1.5 px-1 text-xs">
+              <Meta k="Pipeline time" v={formatSeconds(job.latency_ms)} />
+              <Meta k="Received" v={formatTime(job.created_at)} />
+              <Meta k="Job" v={<span className="font-mono">{job.job_id.slice(0, 8)}</span>} />
+            </dl>
+          </aside>
         </div>
       )}
     </div>
   );
 }
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+/** Shown while the pipeline runs, or when it stopped before producing a report. */
+function PendingView({ job }: { job: Job }) {
+  const router = useRouter();
+  const [resubmitting, setResubmitting] = useState(false);
+  const failed = job.status === "FAILED";
+
+  const resubmit = async () => {
+    setResubmitting(true);
+    try {
+      const r = await submitAlert(job.alert_id, (job.raw_log ?? {}) as Record<string, unknown>);
+      router.push(`/jobs/${r.job_id}`);
+    } catch {
+      setResubmitting(false);
+    }
+  };
+
   return (
-    <div>
-      <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
-        {title}
-      </h2>
+    <div className="space-y-8">
+      <BackLink />
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <span className="font-mono text-sm font-semibold text-ink">{job.alert_id}</span>
+        <span className={`text-xs font-medium ${failed ? "text-failed" : "text-ink-soft"}`}>
+          {failed ? "Pipeline error" : "Running"}
+        </span>
+      </header>
+      <div className="grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <PipelineProgress stage={job.stage} createdAt={job.created_at} failed={failed} />
+          {failed && (
+            <div className="rounded-lg border border-failed/40 bg-failed-tint p-4">
+              <p className="text-sm text-failed [overflow-wrap:anywhere]">{job.error_message ?? "The pipeline stopped without a report."}</p>
+              <button
+                type="button"
+                onClick={resubmit}
+                disabled={resubmitting}
+                className="mt-3 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+              >
+                {resubmitting ? "Resubmitting" : "Resubmit alert"}
+              </button>
+            </div>
+          )}
+        </div>
+        <Section title="Alert received" note="The report appears here when triage finishes.">
+          <EvidenceView rawLog={job.raw_log} citations={[]} verificationErrors={[]} showCitations={false} />
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+/** First sentence becomes the headline; the rest reads as supporting text. */
+function splitSummary(summary: string): [string, string] {
+  const m = /^(.+?[.!?])\s+(?=[A-Z(])/.exec(summary);
+  if (!m || m[1].length < 40) return [summary, ""];
+  return [m[1], summary.slice(m[0].length).trim()];
+}
+
+function BackLink() {
+  return (
+    <Link href="/" className="inline-block rounded text-sm text-ink-soft hover:text-ink">
+      Back to queue
+    </Link>
+  );
+}
+
+function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="text-lg font-semibold text-ink">{title}</h2>
+      {note && <p className="mb-3 mt-0.5 text-sm text-ink-soft">{note}</p>}
+      {!note && <div className="mb-3" />}
       {children}
+    </section>
+  );
+}
+
+function Meta({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-ink-faint">{k}</dt>
+      <dd className="text-ink-soft">{v}</dd>
     </div>
   );
 }

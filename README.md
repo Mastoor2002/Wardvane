@@ -2,6 +2,8 @@
 
 AEGIS-T takes a raw SIEM alert and produces an analyst-ready triage report: verdict and severity, kill-chain stage, MITRE ATT&CK mapping, evidence citations, a Sigma detection rule and a recommended action.
 
+![AEGIS-T report for a phishing alert: the model flags the prompt-injection attempt hidden in the email subject, and the verifier confirms all 7 citations](docs/screenshots/report.png)
+
 The core idea: **an LLM's output is never trusted on its own.** Every report passes a deterministic verifier gate before an analyst sees it. Every cited artifact must exist in the raw telemetry, and every Sigma rule must pass pySigma validation. A labeled eval harness measures accuracy, prompt-injection resistance, latency and cost, so changes are judged on numbers.
 
 ---
@@ -31,6 +33,28 @@ python -m eval.run_eval --levels medium --budget-usd 2
 
 ---
 
+## The analyst workbench
+
+A Next.js app for reviewing reports and recording decisions.
+
+**Evidence view.** The raw alert is shown field by field, with every value the model cited highlighted and numbered. Hovering a citation lights up its evidence, so an analyst can check the AI's claims against the telemetry in seconds instead of trusting them.
+
+![Evidence view: cited values highlighted in the raw alert, linked to numbered citations](docs/screenshots/evidence.png)
+
+**Live triage.** Submit an alert (pick one of the sample alerts, with their answers hidden, or paste any JSON alert) and watch it move through the pipeline: extracting indicators, threat intel, analysis, evidence verification. The report replaces the progress view when it's done.
+
+**Triage queue.** Updates itself. Running jobs first with their current step, then undecided alerts sorted by severity, each with the model's one-line summary.
+
+![Triage queue sorted by severity](docs/screenshots/queue.png)
+
+**Detection rule.** The generated Sigma rule, rendered by code from the model's structured output and validated with pySigma, ready to copy or download.
+
+![Generated Sigma rule](docs/screenshots/sigma.png)
+
+Also on each report: the verifier gate result, the kill-chain stage, ATT&CK techniques linked to attack.mitre.org, and extracted indicators with threat-intel results. Fonts are self-hosted, so the workbench makes no third-party requests.
+
+---
+
 ## Architecture
 
 ```mermaid
@@ -53,7 +77,7 @@ flowchart LR
 
 ### Pipeline stages
 
-1. **Ingest:** `POST /triage` takes a raw alert. `POST /webhook/wazuh` takes a Wazuh 4.x alert and normalizes it, keeping the original payload so every field stays citable. Jobs are queued in memory or in Redis.
+1. **Ingest:** `POST /triage` takes a raw alert. `POST /webhook/wazuh` takes a Wazuh 4.x alert and normalizes it, keeping the original payload so every field stays citable. Both answer at once with `202 Accepted` and a job ID. Background workers (`AEGIS_WORKERS`, default 2) take jobs from the queue (in memory or Redis) and record each pipeline step in the job's `stage`, so the workbench can show progress live. `?wait=true` runs the pipeline synchronously and returns the finished report. After a restart, queued jobs are requeued; jobs interrupted mid-run are marked failed rather than silently retried, because a retry repeats billed model calls.
 2. **Sanitize:** decodes HTML entities, then strips tags and control characters. This neutralizes payloads like `&lt;system&gt;ignore previous instructions&lt;/system&gt;` before the alert reaches a model.
 3. **IOC extraction:** a fast, cheap model extracts indicators of compromise into a typed schema. Each one carries a verbatim `raw_reference` from the alert.
 4. **Enrichment:** looks up IPs, domains and hashes on VirusTotal and AbuseIPDB. Without API keys it returns deterministic offline results flagged `offline=true`, so the pipeline never blocks.
@@ -121,6 +145,8 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 | Out-of-credits errors failed every remaining run | No early stop | The eval stops at the first quota error and keeps its checkpoint |
 | The cost estimate was about 2.3× too low | Outdated price table | Updated to list prices; added the budget cap and spend log |
 | A local 8B model's real citations were rejected | It cited `"src_ip": "10.0.1.100"` instead of the value | A stricter `field: value` match, plus a prompt rule |
+| The web workbench could not load any data | The API sent no CORS headers | An explicit origin allow-list (never `*`), with tests |
+| Every submission held the request open ~50 s | The pipeline ran inside the HTTP request; the queue was never used | `202 Accepted` plus background workers, live `stage` tracking, restart recovery and a schema migration for existing databases |
 
 ---
 
@@ -128,7 +154,7 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 
 - **Small, synthetic dataset.** 20 hand-labeled alerts is enough to catch regressions, not to claim production accuracy.
 - **MITRE sub-technique precision.** The model reliably finds the technique family (90%) but often reports the parent ID, e.g. `T1003` where the expected answer is `T1003.001`. This persisted even with explicit schema guidance. Part of the gap is the answer key: on `MALICIOUS-008`, the model's `T1087` (from `net user`) is arguably correct but not in the expected list. The answer key was **not** edited after seeing results.
-- **No authentication on the API or webhook yet.** Run it on a trusted network only; don't expose it to the internet.
+- **No authentication on the API or webhook yet.** Run it on a trusted network only; don't expose it to the internet. Browser access is limited to the workbench's origin (CORS allow-list via `AEGIS_CORS_ORIGINS`), but that doesn't stop non-browser clients.
 - **Small local models are weaker.** In an early 3-alert test, `qwen3:8b` on a 16 GB laptop flagged 2 of 3 benign alerts as suspicious and took about 6 minutes per alert.
 - Cost figures are estimates. Both stages are priced at the triage model's rate, so the estimates err high.
 
@@ -160,6 +186,12 @@ uvicorn app.main:app --reload --port 8000
 cd web && npm install && npm run dev      # http://localhost:3000, talks to :8000
 ```
 
+**Demo data** (6 real alerts through the full pipeline, about $0.40):
+
+```bash
+python scripts/seed_demo.py
+```
+
 **Optional:**
 
 ```bash
@@ -171,14 +203,14 @@ python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
 **Tests:**
 
 ```bash
-pytest -q        # 364 tests, no API key or network needed
+pytest -q        # 375 tests, no API key or network needed
 ```
 
 ## Repository layout
 
 ```
 app/
-  main.py            FastAPI app: /triage, /webhook/wazuh, analyst decisions, /health
+  main.py            FastAPI app: /triage, /webhook/wazuh, /samples, analyst decisions, /health; background workers
   sanitizer.py       Prompt-injection hardening of raw alerts
   triage_agent.py    Two-stage LLM pipeline, retries, timeouts, provider switch
   llm_local.py       Ollama / OpenAI-compatible backend

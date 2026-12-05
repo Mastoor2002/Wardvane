@@ -40,6 +40,7 @@ _jobs = Table(
     Column("job_id",             String(36),  primary_key=True),
     Column("alert_id",           String(255), nullable=False),
     Column("status",             String(50),  nullable=False),
+    Column("stage",              String(50)),   # live pipeline step, see PIPELINE_STAGES
     Column("created_at",         Float,       nullable=False),   # Unix timestamp
     Column("updated_at",         Float,       nullable=False),
     Column("raw_log",            Text),
@@ -94,6 +95,21 @@ def init_db(database_url: str | None = None) -> None:
     url = database_url or os.environ.get("DATABASE_URL", "") or "sqlite:///aegis_soc.db"
     _engine = _make_engine(url)
     _metadata.create_all(_engine)
+    _migrate(_engine)
+
+
+def _migrate(engine: Engine) -> None:
+    """Add columns introduced after a database was first created.
+
+    create_all() only creates missing tables, so databases from earlier
+    versions get new nullable columns added here.
+    """
+    from sqlalchemy import inspect
+
+    existing = {c["name"] for c in inspect(engine).get_columns("triage_jobs")}
+    with engine.begin() as conn:
+        if "stage" not in existing:
+            conn.execute(text("ALTER TABLE triage_jobs ADD COLUMN stage VARCHAR(50)"))
 
 
 def reset_db() -> None:
@@ -154,6 +170,7 @@ def create_job(job_id: str, alert_id: str, raw_log: dict) -> None:
                 job_id=job_id,
                 alert_id=alert_id,
                 status=JobStatus.QUEUED.value,
+                stage="queued",
                 created_at=now,
                 updated_at=now,
                 raw_log=json.dumps(raw_log, default=str),
@@ -222,3 +239,14 @@ def count_jobs(
         q = q.where(_jobs.c.analyst_decision == analyst_decision)
     with _get_engine().connect() as conn:
         return conn.execute(q).scalar() or 0
+
+
+def list_unfinished_jobs() -> list[dict]:
+    """Jobs still QUEUED or PROCESSING — used to recover after a restart."""
+    q = (
+        select(_jobs.c.job_id, _jobs.c.status)
+        .where(_jobs.c.status.in_([JobStatus.QUEUED.value, JobStatus.PROCESSING.value]))
+        .order_by(_jobs.c.created_at)
+    )
+    with _get_engine().connect() as conn:
+        return [dict(r._mapping) for r in conn.execute(q).fetchall()]

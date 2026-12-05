@@ -429,10 +429,12 @@ class TestDecisionEndpoint:
 
 
 class TestWazuhWebhook:
-    def test_webhook_returns_200_with_job_id(self, webhook_client):
+    def test_webhook_returns_202_with_job_id(self, webhook_client):
         resp = webhook_client.post("/webhook/wazuh", json=_WAZUH_BASE)
-        assert resp.status_code == 200
-        assert "job_id" in resp.json()
+        assert resp.status_code == 202
+        body = resp.json()
+        assert "job_id" in body
+        assert body["status"] == "QUEUED" and body["stage"] == "queued"
 
     def test_webhook_alert_id_derived_from_wazuh_payload(self, webhook_client):
         resp = webhook_client.post("/webhook/wazuh", json=_WAZUH_BASE)
@@ -451,10 +453,11 @@ class TestWazuhWebhook:
     def test_webhook_accepts_minimal_payload(self, webhook_client):
         minimal = {"agent": {"id": "1", "name": "host", "ip": "1.2.3.4"}}
         resp = webhook_client.post("/webhook/wazuh", json=minimal)
-        assert resp.status_code == 200
+        assert resp.status_code == 202
 
     def test_webhook_triage_result_included_in_response(self, webhook_client):
-        resp = webhook_client.post("/webhook/wazuh", json=_WAZUH_BASE)
+        resp = webhook_client.post("/webhook/wazuh?wait=true", json=_WAZUH_BASE)
+        assert resp.status_code == 200
         body = resp.json()
         assert "severity" in body
         assert "status" in body

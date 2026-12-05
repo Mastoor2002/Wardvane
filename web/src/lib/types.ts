@@ -75,6 +75,7 @@ export interface Job {
   job_id: string;
   alert_id: string;
   status: string;
+  stage?: string | null;
   created_at: number;
   updated_at: number;
   raw_log?: Record<string, unknown>;
@@ -89,6 +90,21 @@ export interface Job {
   analyst_decision_at?: number;
   analyst_id?: string;
   analyst_note?: string;
+}
+
+export interface Sample {
+  sample_id: string;
+  source: string;
+  host: string;
+  preview: { field: string; value: string }[];
+  raw_log: Record<string, unknown>;
+}
+
+export interface SubmitResponse {
+  job_id: string;
+  alert_id: string;
+  status: string;
+  stage: string;
 }
 
 export interface JobListResponse {

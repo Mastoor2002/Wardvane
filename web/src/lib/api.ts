@@ -1,4 +1,4 @@
-import type { AnalystDecision, Job, JobListResponse } from "./types";
+import type { AnalystDecision, Job, JobListResponse, Sample, SubmitResponse } from "./types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -46,4 +46,15 @@ export async function submitDecision(
     method: "POST",
     body: JSON.stringify({ decision, analyst_id: analystId, note }),
   });
+}
+
+export async function submitAlert(alertId: string, rawLog: Record<string, unknown>): Promise<SubmitResponse> {
+  return request<SubmitResponse>("/triage", {
+    method: "POST",
+    body: JSON.stringify({ alert_id: alertId, raw_log: rawLog }),
+  });
+}
+
+export async function fetchSamples(): Promise<Sample[]> {
+  return (await request<{ samples: Sample[] }>("/samples")).samples;
 }

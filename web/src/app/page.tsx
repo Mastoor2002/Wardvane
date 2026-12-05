@@ -1,230 +1,298 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { fetchJobs } from "@/lib/api";
 import type { Job, JobListResponse } from "@/lib/types";
-import StatusBadge from "@/components/StatusBadge";
 import SeverityBadge from "@/components/SeverityBadge";
-import MitreBadge from "@/components/MitreBadge";
-
-const STATUS_OPTIONS = [
-  "",
-  "QUEUED",
-  "PROCESSING",
-  "READY_FOR_ANALYST",
-  "FAILED_VERIFICATION",
-  "FAILED",
-];
-
-const DECISION_OPTIONS = [
-  "",
-  "APPROVE_SIGMA",
-  "ESCALATE",
-  "MARK_FALSE_POSITIVE",
-  "CLOSE",
-];
+import StatusBadge from "@/components/StatusBadge";
+import {
+  DECISIONS,
+  SEVERITY_META,
+  SEVERITY_ORDER,
+  decisionLabel,
+  formatTime,
+  isRunning,
+  severityOf,
+  stageLabel,
+} from "@/lib/format";
 
 const PAGE_SIZE = 25;
 
-export default function DashboardPage() {
+const VIEWS = [
+  { value: "", label: "All" },
+  { value: "READY_FOR_ANALYST", label: "Ready for review" },
+  { value: "FAILED_VERIFICATION", label: "Failed verification" },
+  { value: "FAILED", label: "Pipeline errors" },
+];
+
+export default function QueuePage() {
   const [data, setData] = useState<JobListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [decisionFilter, setDecisionFilter] = useState("");
+  const [status, setStatus] = useState("");
+  const [decision, setDecision] = useState("");
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
-      const result = await fetchJobs({
-        status: statusFilter || undefined,
-        analyst_decision: decisionFilter || undefined,
-        limit: PAGE_SIZE,
-        offset,
-      });
-      setData(result);
+      setData(
+        await fetchJobs({
+          status: status || undefined,
+          analyst_decision: decision || undefined,
+          limit: PAGE_SIZE,
+          offset,
+        }),
+      );
     } catch (err) {
       setError(String(err));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, decisionFilter, offset]);
+  }, [status, decision, offset]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const handleFilterChange = () => { setOffset(0); void load(); };
+  // Keep the queue current: fast while jobs are running, slow otherwise,
+  // and not at all while the tab is hidden.
+  const anyRunning = (data?.jobs ?? []).some((j) => isRunning(j.status));
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load(true);
+    }, anyRunning ? 2000 : 15000);
+    return () => clearInterval(t);
+  }, [load, anyRunning]);
 
-  const totalPages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
-  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+  const jobs = useMemo(() => {
+    const rank = (j: Job) => {
+      const s = severityOf(j.triage_report?.severity);
+      return s ? SEVERITY_ORDER.indexOf(s) : SEVERITY_ORDER.length;
+    };
+    // Running first, then undecided, then most severe, then newest.
+    return [...(data?.jobs ?? [])].sort(
+      (a, b) =>
+        Number(!isRunning(a.status)) - Number(!isRunning(b.status)) ||
+        Number(!!a.analyst_decision) - Number(!!b.analyst_decision) ||
+        rank(a) - rank(b) ||
+        b.created_at - a.created_at,
+    );
+  }, [data]);
+
+  const undecided = jobs.filter((j) => !j.analyst_decision && !isRunning(j.status)).length;
+  const runningCount = jobs.filter((j) => isRunning(j.status)).length;
 
   return (
     <div className="space-y-6">
-      {/* Header row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">Triage Job Queue</h1>
-          {data && (
-            <p className="text-sm text-slate-400 mt-0.5">
-              {data.total} job{data.total !== 1 ? "s" : ""} total
-            </p>
-          )}
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Triage queue</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            {data
+              ? `${undecided} of ${data.total} alert${data.total === 1 ? "" : "s"} waiting for a decision` +
+                (runningCount ? `, ${runningCount} still running` : "")
+              : "Loading alerts"}
+          </p>
         </div>
-        <button
-          onClick={() => void load()}
-          className="rounded border border-slate-600 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 transition-colors"
+        <Link
+          href="/submit"
+          className="rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white hover:bg-ink/90"
         >
-          Refresh
-        </button>
+          Submit alert
+        </Link>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3">
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setOffset(0); }}
-          className="rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500"
-        >
-          <option value="">All statuses</option>
-          {STATUS_OPTIONS.filter(Boolean).map((s) => (
-            <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-          ))}
-        </select>
-        <select
-          value={decisionFilter}
-          onChange={(e) => { setDecisionFilter(e.target.value); setOffset(0); }}
-          className="rounded border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500"
-        >
-          <option value="">All decisions</option>
-          {DECISION_OPTIONS.filter(Boolean).map((d) => (
-            <option key={d} value={d}>{d.replace(/_/g, " ")}</option>
-          ))}
-        </select>
-      </div>
+      {jobs.length > 0 && <SeverityStrip jobs={jobs} />}
 
-      {/* Content */}
-      {loading && (
-        <div className="flex items-center gap-2 text-slate-400 text-sm py-8">
-          <div className="w-4 h-4 border-2 border-slate-500 border-t-blue-400 rounded-full animate-spin" />
-          Loading jobs…
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-lg border border-rule bg-surface p-1">
+          {VIEWS.map((v) => (
+            <button
+              key={v.value}
+              role="tab"
+              aria-selected={status === v.value}
+              type="button"
+              onClick={() => {
+                setStatus(v.value);
+                setOffset(0);
+              }}
+              className={`rounded-md px-3 py-1 text-sm ${
+                status === v.value ? "bg-ink font-medium text-white" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
         </div>
-      )}
+        <label className="flex items-center gap-2 text-sm text-ink-soft">
+          Decision
+          <select
+            value={decision}
+            onChange={(e) => {
+              setDecision(e.target.value);
+              setOffset(0);
+            }}
+            className="rounded-md border border-rule bg-surface px-2.5 py-1.5 text-sm text-ink"
+          >
+            <option value="">Any</option>
+            {DECISIONS.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.done}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {error && (
-        <div className="rounded border border-red-800 bg-red-950 p-4 text-sm text-red-300">
-          Could not load jobs: {error}
+        <div className="rounded-lg border border-failed/40 bg-failed-tint p-4 text-sm text-failed">
+          Could not reach the AEGIS-T API. Check that it is running on port 8000. ({error})
         </div>
       )}
 
-      {!loading && !error && data && (
-        <>
-          {data.jobs.length === 0 ? (
-            <div className="rounded border border-slate-700 bg-slate-900 p-8 text-center text-slate-500 text-sm">
-              No jobs found. Submit an alert via POST /triage or POST /webhook/wazuh.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded border border-slate-700">
-              <table className="min-w-full text-sm">
-                <thead className="bg-slate-800 text-xs text-slate-400 uppercase tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3 text-left">Alert ID</th>
-                    <th className="px-4 py-3 text-left">Status</th>
-                    <th className="px-4 py-3 text-left">Severity</th>
-                    <th className="px-4 py-3 text-left">MITRE Techniques</th>
-                    <th className="px-4 py-3 text-left">Latency</th>
-                    <th className="px-4 py-3 text-left">Decision</th>
-                    <th className="px-4 py-3 text-left">Created</th>
-                    <th className="px-4 py-3 text-left"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800 bg-slate-900">
-                  {data.jobs.map((job) => (
-                    <JobRow key={job.job_id} job={job} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+      {loading && !data && <p className="py-10 text-sm text-ink-soft">Loading alerts</p>}
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-500">
-                Page {currentPage} of {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                  disabled={offset === 0}
-                  className="rounded border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Previous
-                </button>
-                <button
-                  onClick={() => setOffset(offset + PAGE_SIZE)}
-                  disabled={offset + PAGE_SIZE >= (data.total ?? 0)}
-                  className="rounded border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
-        </>
+      {data && jobs.length === 0 && !error && (
+        <div className="rounded-lg border border-dashed border-rule bg-surface p-10 text-center">
+          <p className="text-sm font-medium text-ink">No alerts match this view</p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Submit an alert to run it through the pipeline, or send one to POST /triage or the Wazuh webhook.
+          </p>
+        </div>
+      )}
+
+      {jobs.length > 0 && (
+        <ul className="overflow-hidden rounded-lg border border-rule bg-surface">
+          {jobs.map((job) => (
+            <QueueRow key={job.job_id} job={job} />
+          ))}
+        </ul>
+      )}
+
+      {data && data.total > PAGE_SIZE && (
+        <div className="flex items-center justify-between text-sm text-ink-soft">
+          <span>
+            {offset + 1} to {Math.min(offset + PAGE_SIZE, data.total)} of {data.total}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+              className="rounded-md border border-rule bg-surface px-3 py-1.5 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={offset + PAGE_SIZE >= data.total}
+              onClick={() => setOffset(offset + PAGE_SIZE)}
+              className="rounded-md border border-rule bg-surface px-3 py-1.5 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
-function JobRow({ job }: { job: Job }) {
+function SeverityStrip({ jobs }: { jobs: Job[] }) {
+  const counts = SEVERITY_ORDER.map((s) => ({
+    sev: s,
+    n: jobs.filter((j) => !j.analyst_decision && severityOf(j.triage_report?.severity) === s).length,
+  })).filter((c) => c.n > 0);
+  const total = counts.reduce((a, c) => a + c.n, 0);
+  if (!total) return null;
+  return (
+    <div className="rounded-lg border border-rule bg-surface px-4 py-3">
+      <div className="flex h-2 overflow-hidden rounded-full" role="img" aria-label="Undecided alerts by severity">
+        {counts.map((c) => (
+          <span key={c.sev} style={{ width: `${(c.n / total) * 100}%`, background: SEVERITY_META[c.sev].fill }} />
+        ))}
+      </div>
+      <ul className="mt-2.5 flex flex-wrap gap-x-6 gap-y-1">
+        {counts.map((c) => (
+          <li key={c.sev} className="flex items-center gap-2 text-sm">
+            <SeverityBadge severity={c.sev} />
+            <span className="tabular-nums text-ink-soft">{c.n}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function QueueRow({ job }: { job: Job }) {
+  const router = useRouter();
   const report = job.triage_report;
+  const sev = severityOf(report?.severity);
   const techniques = report?.mitre_techniques ?? [];
-  const created = new Date(job.created_at * 1000).toLocaleString();
+  const decided = decisionLabel(job.analyst_decision);
+  const running = isRunning(job.status);
 
   return (
-    <tr className="hover:bg-slate-800/50 transition-colors">
-      <td className="px-4 py-3 font-mono text-xs text-slate-300 max-w-xs truncate" title={job.alert_id}>
-        {job.alert_id}
-      </td>
-      <td className="px-4 py-3">
-        <StatusBadge status={job.status} />
-      </td>
-      <td className="px-4 py-3">
-        {report?.severity ? (
-          <SeverityBadge severity={report.severity} />
-        ) : (
-          <span className="text-slate-600 text-xs">—</span>
-        )}
-      </td>
-      <td className="px-4 py-3">
-        <MitreBadge techniques={techniques.slice(0, 3)} />
-        {techniques.length > 3 && (
-          <span className="text-slate-500 text-xs ml-1">+{techniques.length - 3}</span>
-        )}
-      </td>
-      <td className="px-4 py-3 text-slate-400 text-xs">
-        {job.latency_ms != null ? `${job.latency_ms.toFixed(0)} ms` : "—"}
-      </td>
-      <td className="px-4 py-3">
-        {job.analyst_decision ? (
-          <span className="text-xs font-medium text-blue-400">
-            {job.analyst_decision.replace(/_/g, " ")}
+    <li
+      onClick={() => router.push(`/jobs/${job.job_id}`)}
+      className={`group relative grid cursor-pointer grid-cols-1 gap-x-6 gap-y-1 border-b border-rule-soft py-3.5 pl-6 pr-4 last:border-b-0 hover:bg-paper md:grid-cols-[7rem_minmax(0,1fr)_12rem_8.5rem] ${
+        decided ? "opacity-70" : ""
+      }`}
+    >
+      <span className={`absolute inset-y-0 left-0 w-1 ${sev ? SEVERITY_META[sev].bar : "bg-rule"}`} aria-hidden />
+      <div className="pt-0.5">
+        {running ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+            <span className="relative flex h-2 w-2" aria-hidden>
+              <span className="absolute inset-0 animate-ping rounded-full bg-marker-strong motion-reduce:animate-none" />
+              <span className="relative h-2 w-2 rounded-full bg-marker-edge" />
+            </span>
+            Running
           </span>
         ) : (
-          <span className="text-slate-600 text-xs">Pending</span>
+          <SeverityBadge severity={report?.severity} />
         )}
-      </td>
-      <td className="px-4 py-3 text-slate-500 text-xs">{created}</td>
-      <td className="px-4 py-3">
+      </div>
+      <div className="min-w-0">
         <Link
           href={`/jobs/${job.job_id}`}
-          className="rounded px-3 py-1 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors"
+          onClick={(e) => e.stopPropagation()}
+          className="font-mono text-[0.8125rem] font-semibold text-ink"
         >
-          Review
+          {job.alert_id}
         </Link>
-      </td>
-    </tr>
+        <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">
+          {running ? `${stageLabel(job.stage)}…` : report?.summary ?? job.error_message ?? "No report"}
+        </p>
+      </div>
+      <div className="min-w-0 text-xs text-ink-soft">
+        {running ? null : techniques.length > 0 ? (
+          <p className="truncate font-mono" title={techniques.map((t) => `${t.technique_id} ${t.technique_name}`).join("\n")}>
+            {techniques
+              .slice(0, 3)
+              .map((t) => t.technique_id)
+              .join("  ")}
+            {techniques.length > 3 && <span className="font-sans"> +{techniques.length - 3}</span>}
+          </p>
+        ) : (
+          <p className="text-ink-faint">No techniques</p>
+        )}
+        {(job.status === "FAILED" || job.status === "FAILED_VERIFICATION") && (
+          <p className="mt-1">
+            <StatusBadge status={job.status} />
+          </p>
+        )}
+      </div>
+      <div className="text-xs md:text-right">
+        <p className={decided ? "font-medium text-ink" : "text-ink-faint"}>
+          {decided ?? (running ? "" : "Awaiting decision")}
+        </p>
+        <p className="mt-1 text-ink-faint">{formatTime(job.created_at)}</p>
+      </div>
+    </li>
   );
 }
