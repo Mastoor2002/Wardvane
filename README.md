@@ -1,6 +1,6 @@
 # Wardvane — AI SOC Alert-Triage Workbench
 
-[![CI](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml/badge.svg)](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml)
+[![CI](https://github.com/Mastoor2002/Wardvane/actions/workflows/ci.yml/badge.svg)](https://github.com/Mastoor2002/Wardvane/actions/workflows/ci.yml)
 
 *Formerly AEGIS-T. Recorded eval results and logs from before the rename keep the old name.*
 
