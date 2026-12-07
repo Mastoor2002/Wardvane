@@ -86,6 +86,16 @@ flowchart LR
 7. **Verifier gate:** see below.
 8. **Analyst review:** the web workbench lists jobs and shows each report with its citations, MITRE badges and Sigma rule. The analyst records a decision: `APPROVE_SIGMA`, `ESCALATE`, `MARK_FALSE_POSITIVE` or `CLOSE`.
 
+### Security model (`app/security.py`)
+
+- **API keys on every data endpoint.** Named keys (`AEGIS_API_KEYS=workbench:…,cli:…`) sent as `X-API-Key` or `Authorization: Bearer`. They're compared in constant time against every key, and several keys allow rotation one at a time. An analyst decision without a typed name is recorded under the key's name, so every action is attributable. `/health` is the only public endpoint. **The API fails closed:** with auth on and no keys configured, or keys shorter than 24 characters, it refuses to start. `AEGIS_AUTH=off` exists for local development only.
+- **The browser never holds a key.** The workbench calls its own server (`web/src/app/api/aegis`), which adds the key from `web/.env.local` and forwards only an allowlist of endpoints. The dashboard binds to `127.0.0.1` by default.
+- **Signed Wazuh webhooks.** `integrations/wazuh/custom-aegis` signs each alert: `X-AEGIS-Signature: sha256=HMAC-SHA256(secret, "{timestamp}." + body)`. The API rejects unsigned or tampered bodies, timestamps more than 5 minutes off, and replayed signatures. The Wazuh manager only holds the signing secret, never an API key.
+- **Budget protection.** Submissions that trigger model calls are rate-limited per key, per minute and per day (`429` with `Retry-After`).
+- **Prompt-injection hardening:** sanitization before any model sees the alert, schema-constrained output, and the verifier gate.
+
+`python scripts/setup_secrets.py` generates all of these secrets and writes them to the right git-ignored files, without overwriting existing values.
+
 ### The verifier gate (`app/verifier.py`)
 
 The gate makes no LLM calls, so the model can't talk its way past it.
@@ -146,6 +156,7 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 | The cost estimate was about 2.3× too low | Outdated price table | Updated to list prices; added the budget cap and spend log |
 | A local 8B model's real citations were rejected | It cited `"src_ip": "10.0.1.100"` instead of the value | A stricter `field: value` match, plus a prompt rule |
 | The web workbench could not load any data | The API sent no CORS headers | An explicit origin allow-list (never `*`), with tests |
+| The documented Wazuh integration could never deliver alerts | It referenced a `custom-webhook` script that didn't exist | `integrations/wazuh/custom-aegis`, which signs every alert, with tests that its signatures verify server-side |
 | Every submission held the request open ~50 s | The pipeline ran inside the HTTP request; the queue was never used | `202 Accepted` plus background workers, live `stage` tracking, restart recovery and a schema migration for existing databases |
 
 ---
@@ -154,13 +165,13 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 
 - **Small, synthetic dataset.** 20 hand-labeled alerts is enough to catch regressions, not to claim production accuracy.
 - **MITRE sub-technique precision.** The model reliably finds the technique family (90%) but often reports the parent ID, e.g. `T1003` where the expected answer is `T1003.001`. This persisted even with explicit schema guidance. Part of the gap is the answer key: on `MALICIOUS-008`, the model's `T1087` (from `net user`) is arguably correct but not in the expected list. The answer key was **not** edited after seeing results.
-- **No authentication on the API or webhook yet.** Run it on a trusted network only; don't expose it to the internet. Browser access is limited to the workbench's origin (CORS allow-list via `AEGIS_CORS_ORIGINS`), but that doesn't stop non-browser clients.
+- **Single-tenant access control.** API keys identify callers, but every key can do everything; there are no roles yet. The workbench itself has no login. It binds to localhost, and putting it on a network would need an SSO proxy in front of it. Rate limits and the replay cache are in memory, so they reset on restart and aren't shared between API instances.
 - **Small local models are weaker.** In an early 3-alert test, `qwen3:8b` on a 16 GB laptop flagged 2 of 3 benign alerts as suspicious and took about 6 minutes per alert.
 - Cost figures are estimates. Both stages are priced at the triage model's rate, so the estimates err high.
 
 ## Roadmap
 
-- API-key auth for the REST API and HMAC signature checks on the Wazuh webhook
+- Roles for API keys (read-only vs. submit vs. decide) and SSO for the workbench
 - A larger evaluation set built from real Sysmon/Wazuh telemetry (e.g. Atomic Red Team runs)
 - Sub-technique refinement, with an evidence-backed second pass
 - The Gemini Batch/Flex tier for evals (about half the price)
@@ -176,6 +187,7 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # add GOOGLE_API_KEY (and optional VT / AbuseIPDB keys)
+python scripts/setup_secrets.py   # API keys + webhook secret (also writes web/.env.local)
 set -a; source .env; set +a
 uvicorn app.main:app --reload --port 8000
 ```
@@ -211,6 +223,7 @@ pytest -q        # 375 tests, no API key or network needed
 ```
 app/
   main.py            FastAPI app: /triage, /webhook/wazuh, /samples, analyst decisions, /health; background workers
+  security.py        API keys, webhook signatures, rate limits
   sanitizer.py       Prompt-injection hardening of raw alerts
   triage_agent.py    Two-stage LLM pipeline, retries, timeouts, provider switch
   llm_local.py       Ollama / OpenAI-compatible backend
@@ -222,7 +235,8 @@ app/
   schemas.py         Pydantic models (also the LLM output schemas)
 eval/                Labeled dataset, harness, results, spend log
 web/                 Next.js analyst workbench
-scripts/             Wazuh alert simulator
+integrations/wazuh/  custom-aegis: signed Wazuh -> AEGIS-T integration
+scripts/             Secrets setup, demo seeding, Wazuh alert simulator
 tests/               pytest suite
 ```
 

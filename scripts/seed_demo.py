@@ -57,7 +57,12 @@ def main() -> None:
     from fastapi.testclient import TestClient
     from app.main import app
 
-    with TestClient(app) as client:
+    # Authenticate like any other client: use the first configured API key.
+    import os
+    first = (os.environ.get("AEGIS_API_KEYS") or "").split(",")[0]
+    headers = {"X-API-Key": first.partition(":")[2] or first} if first else {}
+
+    with TestClient(app, headers=headers) as client:
         for alert_id in ids:
             t0 = time.monotonic()
             resp = client.post("/triage?wait=true", json={"alert_id": alert_id,

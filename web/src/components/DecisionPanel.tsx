@@ -23,7 +23,7 @@ export default function DecisionPanel({ job, onDecision }: Props) {
       onDecision(await submitDecision(job.job_id, decision, analystId, note));
       setNote("");
     } catch (err) {
-      setError(`The decision was not saved. ${String(err)}`);
+      setError(`The decision was not saved. ${(err as Error).message}`);
     } finally {
       setPending(null);
     }

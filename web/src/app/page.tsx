@@ -48,7 +48,7 @@ export default function QueuePage() {
         }),
       );
     } catch (err) {
-      setError(String(err));
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }
@@ -150,7 +150,7 @@ export default function QueuePage() {
 
       {error && (
         <div className="rounded-lg border border-failed/40 bg-failed-tint p-4 text-sm text-failed">
-          Could not reach the AEGIS-T API. Check that it is running on port 8000. ({error})
+          The queue could not be loaded. {error}
         </div>
       )}
 

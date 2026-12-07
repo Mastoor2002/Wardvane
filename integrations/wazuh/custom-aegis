@@ -1,0 +1,87 @@
+#!/var/ossec/framework/python/bin/python3
+"""
+Wazuh -> AEGIS-T integration: forwards alerts to POST /webhook/wazuh, signed.
+
+Wazuh runs custom integrations as:  custom-aegis <alert_file> <api_key> <hook_url>
+The <api_key> value from ossec.conf is used as the HMAC signing secret
+(the same value as AEGIS_WEBHOOK_SECRET on the AEGIS-T server), so the
+manager never holds an AEGIS-T API key.
+
+Each request carries
+  X-AEGIS-Timestamp: <unix seconds>
+  X-AEGIS-Signature: sha256=<hex HMAC-SHA256(secret, f"{timestamp}." + body)>
+
+Install (inside the manager container):
+  cp custom-aegis /var/ossec/integrations/custom-aegis
+  chmod 750 /var/ossec/integrations/custom-aegis
+  chown root:wazuh /var/ossec/integrations/custom-aegis
+Standard library only.
+"""
+import hashlib
+import hmac
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+LOG_FILE = "/var/ossec/logs/integrations.log"
+TIMEOUT_S = 15
+
+
+def log(message: str) -> None:
+    try:
+        with open(LOG_FILE, "a") as fh:
+            fh.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} custom-aegis: {message}\n")
+    except OSError:
+        pass
+
+
+def sign(secret: str, body: bytes, timestamp: int) -> str:
+    mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
+    return f"sha256={mac.hexdigest()}"
+
+
+def build_request(alert: dict, secret: str, hook_url: str, now: int | None = None) -> urllib.request.Request:
+    body = json.dumps(alert, separators=(",", ":")).encode()
+    ts = int(time.time()) if now is None else now
+    return urllib.request.Request(
+        hook_url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "wazuh-custom-aegis/1.0",
+            "X-AEGIS-Timestamp": str(ts),
+            "X-AEGIS-Signature": sign(secret, body, ts),
+        },
+    )
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 4:
+        log("usage: custom-aegis <alert_file> <secret> <hook_url>")
+        return 2
+    alert_file, secret, hook_url = argv[1], argv[2], argv[3]
+    if len(secret) < 24:
+        log("refusing to send: signing secret missing or shorter than 24 characters")
+        return 2
+    try:
+        with open(alert_file) as fh:
+            alert = json.load(fh)
+    except (OSError, ValueError) as exc:
+        log(f"could not read alert file {alert_file}: {exc}")
+        return 1
+    try:
+        with urllib.request.urlopen(build_request(alert, secret, hook_url), timeout=TIMEOUT_S) as resp:
+            log(f"alert {alert.get('id', '?')} accepted: HTTP {resp.status}")
+            return 0
+    except urllib.error.HTTPError as exc:
+        log(f"alert {alert.get('id', '?')} rejected: HTTP {exc.code} {exc.read()[:200]!r}")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        log(f"AEGIS-T unreachable at {hook_url}: {exc}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

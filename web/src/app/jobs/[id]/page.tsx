@@ -39,7 +39,7 @@ export default function ReportPage() {
         setError(null);
         running.current = isRunning(j.status);
       } catch (e) {
-        if (!cancelled) setError(String(e));
+        if (!cancelled) setError((e as Error).message);
       }
       if (!cancelled && running.current) timer = setTimeout(load, POLL_MS);
     };

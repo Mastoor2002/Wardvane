@@ -11,23 +11,31 @@
 #
 # Webhook integration
 # -------------------
-# After the stack is healthy, configure Wazuh to POST alerts to AEGIS-T:
+# After the stack is healthy, have Wazuh send alerts to AEGIS-T, signed with
+# AEGIS_WEBHOOK_SECRET (run scripts/setup_secrets.py to generate it):
 #
-#   1. Edit /var/ossec/etc/ossec.conf inside the manager container:
+#   1. Install the signing integration in the manager container:
+#        docker compose -f docker-compose.wazuh.yml cp integrations/wazuh/custom-aegis \
+#            wazuh.manager:/var/ossec/integrations/custom-aegis
+#        docker compose -f docker-compose.wazuh.yml exec wazuh.manager bash -c \
+#            "chmod 750 /var/ossec/integrations/custom-aegis && chown root:wazuh /var/ossec/integrations/custom-aegis"
 #
-#        docker compose -f docker-compose.wazuh.yml exec wazuh.manager bash
-#        # Add inside <ossec_config>:
+#   2. Add inside <ossec_config> in /var/ossec/etc/ossec.conf:
 #        <integration>
-#          <name>custom-webhook</name>
+#          <name>custom-aegis</name>
 #          <hook_url>http://host.docker.internal:8000/webhook/wazuh</hook_url>
+#          <api_key>PASTE_AEGIS_WEBHOOK_SECRET_HERE</api_key>
 #          <level>7</level>
 #          <alert_format>json</alert_format>
 #        </integration>
+#      (<api_key> is how Wazuh passes the signing secret to the script.)
 #
-#   2. Restart the manager:
+#   3. Restart the manager:
 #        /var/ossec/bin/wazuh-control restart
+#      Delivery results are logged to /var/ossec/logs/integrations.log.
 #
-#   3. OR use the simulation script (no Wazuh required):
+#   4. OR use the simulation script (no Wazuh required; signs the same way):
+#        set -a; source .env; set +a
 #        python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
 #
 # Credentials (change before production use)

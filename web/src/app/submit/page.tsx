@@ -20,7 +20,7 @@ export default function SubmitPage() {
   useEffect(() => {
     fetchSamples()
       .then(setSamples)
-      .catch((e) => setSampleError(String(e)));
+      .catch((e) => setSampleError((e as Error).message));
   }, []);
 
   const parsed = useMemo(() => {
@@ -54,7 +54,7 @@ export default function SubmitPage() {
       const r = await submitAlert(alertId.trim(), parsed.value);
       router.push(`/jobs/${r.job_id}`);
     } catch (err) {
-      setSubmitError(`The alert was not submitted. ${String(err)}`);
+      setSubmitError(`The alert was not submitted. ${(err as Error).message}`);
       setSubmitting(false);
     }
   };

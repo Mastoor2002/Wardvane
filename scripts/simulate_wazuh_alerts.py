@@ -5,6 +5,9 @@ Atomic Red Team / Wazuh alert simulator for AEGIS-T.
 Sends a set of realistic Wazuh-format JSON alerts to POST /webhook/wazuh.
 Use this to test the webhook endpoint without a live Wazuh deployment.
 
+Alerts are signed with AEGIS_WEBHOOK_SECRET (from the environment) exactly
+like the real Wazuh integration, so load .env first:  set -a; source .env; set +a
+
 Usage:
     python scripts/simulate_wazuh_alerts.py
     python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
@@ -182,13 +185,28 @@ _ALERTS: dict[str, dict[str, Any]] = {
 # Runner
 # ---------------------------------------------------------------------------
 
+def _signature_headers(body: bytes) -> dict:
+    """Sign like the real Wazuh integration (integrations/wazuh/custom-aegis)."""
+    import hashlib
+    import hmac
+    import os
+    import time
+
+    secret = os.environ.get("AEGIS_WEBHOOK_SECRET", "")
+    if not secret:
+        return {}
+    ts = int(time.time())
+    mac = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256)
+    return {"X-AEGIS-Timestamp": str(ts), "X-AEGIS-Signature": f"sha256={mac.hexdigest()}"}
+
+
 def send_alert(url: str, alert: dict, case_name: str) -> None:
     endpoint = f"{url.rstrip('/')}/webhook/wazuh"
     body = json.dumps(alert).encode()
     req = urllib.request.Request(
         endpoint,
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_signature_headers(body)},
         method="POST",
     )
     try:
