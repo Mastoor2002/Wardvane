@@ -8,8 +8,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _auth_off_by_default(monkeypatch):
-    monkeypatch.setenv("AEGIS_AUTH", "off")
-    monkeypatch.delenv("AEGIS_WEBHOOK_SECRET", raising=False)
+    monkeypatch.setenv("WARDVANE_AUTH", "off")
+    monkeypatch.delenv("WARDVANE_WEBHOOK_SECRET", raising=False)
     from app.security import rate_limiter, replay_cache
     rate_limiter.reset()
     replay_cache.clear()

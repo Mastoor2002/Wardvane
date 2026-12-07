@@ -61,12 +61,12 @@ def reset_clients() -> None:
 
 # Per-request HTTP timeout.  Without one, a single stalled connection (for
 # example after the laptop sleeps mid-request) blocks the pipeline forever.
-# Override with AEGIS_LLM_TIMEOUT_S; high-thinking calls can take minutes.
+# Override with WARDVANE_LLM_TIMEOUT_S; high-thinking calls can take minutes.
 _DEFAULT_LLM_TIMEOUT_S = 300
 
 
 def _llm_timeout_ms() -> int:
-    raw = os.environ.get("AEGIS_LLM_TIMEOUT_S", "")
+    raw = os.environ.get("WARDVANE_LLM_TIMEOUT_S", "")
     try:
         seconds = float(raw) if raw else _DEFAULT_LLM_TIMEOUT_S
     except ValueError:

@@ -95,7 +95,7 @@ class TestReplay:
         from app.db import init_db, reset_db
         from app.main import app
         monkeypatch.setenv("LLM_PROVIDER", "replay")
-        monkeypatch.setenv("AEGIS_WORKERS", "0")
+        monkeypatch.setenv("WARDVANE_WORKERS", "0")
         init_db("sqlite:///:memory:")
         try:
             with TestClient(app) as client:

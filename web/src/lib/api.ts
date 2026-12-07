@@ -1,8 +1,8 @@
 import type { AnalystDecision, Job, JobListResponse, Sample, SubmitResponse } from "./types";
 
-// Requests go through the dashboard's own server (app/api/aegis), which adds
+// Requests go through the dashboard's own server (app/api/wardvane), which adds
 // the API key. The browser never holds a key.
-const API_BASE = "/api/aegis";
+const API_BASE = "/api/wardvane";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {

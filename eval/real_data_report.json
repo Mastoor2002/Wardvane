@@ -1,0 +1,71 @@
+{
+ "results_file": "results_otrf_gemini_20261207.json",
+ "systems": [
+  {
+   "name": "Always \"malicious\"",
+   "attacks_caught": 30,
+   "attacks": 30,
+   "false_alarms": 30,
+   "benign": 30,
+   "accuracy": 0.5
+  },
+  {
+   "name": "SigmaHQ core (high/critical), 558 rules",
+   "attacks_caught": 15,
+   "attacks": 30,
+   "false_alarms": 0,
+   "benign": 30,
+   "accuracy": 0.75
+  },
+  {
+   "name": "SigmaHQ all rules (medium+), 1297 rules",
+   "attacks_caught": 24,
+   "attacks": 30,
+   "false_alarms": 0,
+   "benign": 30,
+   "accuracy": 0.9
+  },
+  {
+   "name": "Wardvane (Gemini, medium thinking)",
+   "attacks_caught": 29,
+   "attacks": 30,
+   "false_alarms": 0,
+   "benign": 30,
+   "accuracy": 0.9833333333333333,
+   "technique_family_correct": 21,
+   "technique_exact_correct": 11,
+   "of_attacks": 30,
+   "rule_fires_on_source": 30,
+   "rules_testable": 30,
+   "gate_passed": 60,
+   "runs": 60,
+   "errors": 0,
+   "cost_usd": 4.4698
+  }
+ ],
+ "overlap": {
+  "wardvane_only": [
+   "OTRF-MAL-013",
+   "OTRF-MAL-015",
+   "OTRF-MAL-016",
+   "OTRF-MAL-021",
+   "OTRF-MAL-024",
+   "OTRF-MAL-029"
+  ],
+  "sigmahq_only": [
+   "OTRF-MAL-002"
+  ],
+  "both_missed": [],
+  "union_caught": 30,
+  "attacks": 30
+ },
+ "wardvane_misses": [
+  {
+   "alert_id": "OTRF-MAL-002",
+   "severity": "low",
+   "command": "reg  query \"HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Internet Explorer\" /v svcVersion",
+   "title": "Internet Explorer Version Discovery"
+  }
+ ],
+ "wardvane_false_alarms": []
+}

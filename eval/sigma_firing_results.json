@@ -1,0 +1,101 @@
+{
+  "rules": 7,
+  "fires_on_source": 3,
+  "malicious_fires_on_source": 2,
+  "malicious_rules": 5,
+  "rules_with_benign_hits": 1,
+  "benign_corpus_size": 10,
+  "mutants_silenced": {
+    "sigma_condition_negated": {
+      "silenced": 3,
+      "of_firing_rules": 3
+    },
+    "sigma_values_invented": {
+      "silenced": 3,
+      "of_firing_rules": 3
+    },
+    "sigma_wrong_logsource": {
+      "silenced": 0,
+      "of_firing_rules": 3
+    }
+  },
+  "rows": [
+    {
+      "alert_id": "BENIGN-002",
+      "label": "benign",
+      "source": "recorded",
+      "fires_on_source": false,
+      "unmapped_fields": [],
+      "error": null,
+      "benign_hits": [
+        "BENIGN-008"
+      ],
+      "why_not": "rule deliberately filters out this source (the authorized scanner)"
+    },
+    {
+      "alert_id": "BENIGN-003",
+      "label": "benign",
+      "source": "recorded",
+      "fires_on_source": true,
+      "unmapped_fields": [],
+      "error": null,
+      "benign_hits": [],
+      "why_not": null
+    },
+    {
+      "alert_id": "MALICIOUS-002",
+      "label": "malicious",
+      "source": "recorded",
+      "fires_on_source": true,
+      "unmapped_fields": [],
+      "error": null,
+      "benign_hits": [],
+      "why_not": null
+    },
+    {
+      "alert_id": "MALICIOUS-003",
+      "label": "malicious",
+      "source": "recorded",
+      "fires_on_source": false,
+      "unmapped_fields": [],
+      "error": null,
+      "benign_hits": [],
+      "why_not": "alert stores parent_process without its path, so ParentImage|endswith '\\powershell.exe' cannot match; real Sysmon records the full path"
+    },
+    {
+      "alert_id": "MALICIOUS-008",
+      "label": "malicious",
+      "source": "recorded",
+      "fires_on_source": true,
+      "unmapped_fields": [],
+      "error": null,
+      "benign_hits": [],
+      "why_not": null
+    },
+    {
+      "alert_id": "MALICIOUS-009",
+      "label": "malicious",
+      "source": "recorded",
+      "fires_on_source": false,
+      "unmapped_fields": [
+        "CommandLine",
+        "Image"
+      ],
+      "error": null,
+      "benign_hits": [],
+      "why_not": "alert is a summary (rename count, vss_deleted flag); the rule describes the vssadmin process event, which the alert does not contain"
+    },
+    {
+      "alert_id": "MALICIOUS-010",
+      "label": "malicious",
+      "source": "recorded",
+      "fires_on_source": false,
+      "unmapped_fields": [
+        "ParentImage"
+      ],
+      "error": null,
+      "benign_hits": [],
+      "why_not": "alert is an email-gateway record; the rule describes the Excel -> cmd process event, which the alert does not contain"
+    }
+  ]
+}

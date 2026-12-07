@@ -5,11 +5,11 @@ export type Severity = "critical" | "high" | "medium" | "low" | "informational";
 export const SEVERITY_ORDER: Severity[] = ["critical", "high", "medium", "low", "informational"];
 
 export const SEVERITY_META: Record<Severity, { label: string; bar: string; text: string; fill: string }> = {
-  critical:      { label: "Critical", bar: "bg-sev-critical", text: "text-sev-critical", fill: "#B42318" },
-  high:          { label: "High",     bar: "bg-sev-high",     text: "text-sev-high",     fill: "#C4320A" },
-  medium:        { label: "Medium",   bar: "bg-sev-medium",   text: "text-sev-medium",   fill: "#B54708" },
-  low:           { label: "Low",      bar: "bg-sev-low",      text: "text-sev-low",      fill: "#1570EF" },
-  informational: { label: "Info",     bar: "bg-sev-info",     text: "text-sev-info",     fill: "#98A2B3" },
+  critical:      { label: "Critical", bar: "bg-sev-critical", text: "text-sev-critical", fill: "#FF4D5E" },
+  high:          { label: "High",     bar: "bg-sev-high",     text: "text-sev-high",     fill: "#FF8A3D" },
+  medium:        { label: "Medium",   bar: "bg-sev-medium",   text: "text-sev-medium",   fill: "#FBBF24" },
+  low:           { label: "Low",      bar: "bg-sev-low",      text: "text-sev-low",      fill: "#38BDF8" },
+  informational: { label: "Info",     bar: "bg-sev-info",     text: "text-sev-info",     fill: "#8FA3BA" },
 };
 
 export function severityOf(value?: string | null): Severity | null {

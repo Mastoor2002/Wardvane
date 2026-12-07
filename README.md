@@ -1,10 +1,12 @@
-# AEGIS-T — AI SOC Alert-Triage Workbench
+# Wardvane — AI SOC Alert-Triage Workbench
 
 [![CI](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml/badge.svg)](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml)
 
-AEGIS-T takes a raw SIEM alert and produces an analyst-ready triage report: verdict and severity, kill-chain stage, MITRE ATT&CK mapping, evidence citations, a Sigma detection rule and a recommended action.
+*Formerly AEGIS-T. Recorded eval results and logs from before the rename keep the old name.*
 
-![AEGIS-T report for a phishing alert: the model flags the prompt-injection attempt hidden in the email subject, and the verifier confirms all 7 citations](docs/screenshots/report.png)
+Wardvane takes a raw SIEM alert and produces an analyst-ready triage report: verdict and severity, kill-chain stage, MITRE ATT&CK mapping, evidence citations, a Sigma detection rule and a recommended action.
+
+![Wardvane report for a phishing alert: the model flags the prompt-injection attempt hidden in the email subject, and the verifier confirms all 7 citations](docs/screenshots/report.png)
 
 The core idea: **an LLM's output is never trusted on its own.** Every report passes a deterministic verifier gate before an analyst sees it. Every cited artifact must exist in the raw telemetry, and every Sigma rule must pass pySigma validation. A labeled eval harness measures accuracy, prompt-injection resistance, latency and cost, so changes are judged on numbers.
 
@@ -33,12 +35,25 @@ pip install -r requirements.txt && python scripts/demo.py
 | Estimated cost per alert | ~$0.05 (list prices, errs high) |
 | API errors / retries | 0 / 0 |
 
+**On real attack data** (Dec 7, $4.47, [write-up](docs/real-data-eval.md)): 60 real Windows process-creation events from the [OTRF Security-Datasets](https://github.com/OTRF/Security-Datasets) recordings, 30 attacks across 29 ATT&CK techniques and 30 background events from the same machines, compared with the public SigmaHQ rule set on the same events.
+
+| System | Attacks caught | False alarms | Accuracy |
+|---|---|---|---|
+| SigmaHQ core rules (high/critical, 558 rules) | 15 / 30 | 0 / 30 | 75% |
+| SigmaHQ all rules (medium and up, 1,297 rules) | 24 / 30 | 0 / 30 | 90% |
+| **Wardvane** (Gemini, medium thinking) | **29 / 30** | **0 / 30** | **98%** |
+| Wardvane and SigmaHQ together | 30 / 30 | 0 / 30 | 100% |
+
+Wardvane caught 6 attacks no SigmaHQ rule fired on; SigmaHQ caught the one it missed (a `reg query` for the Internet Explorer version, which it rated low). Its generated Sigma rule fires on the event it was written for in 30/30 attacks, and the verifier gate passed 60/60. ATT&CK technique family was right on 21/30 attacks, the exact technique on 11/30. The benign events are the machines' own background noise, which is easy: no SigmaHQ rule fires on them either. Admin activity that looks like an attack is the hard case, and this set does not measure it (see the [write-up](docs/real-data-eval.md) for how labels were made and the other caveats).
+
 **Testing the safety checks themselves** (no model calls, run in CI):
 
 | Check | Result |
 |---|---|
 | [Verifier mutation test](docs/verifier-mutations.md): deliberately broken reports rejected | **78 / 119** (was 50 / 119 before the fixes it led to). Grounding 42/42, format 35/35, Sigma meaning 1/21, wrong judgement 0/21 |
 | Real reports wrongly rejected by the verifier | 0 / 7 |
+| [Sigma firing check](eval/sigma_firing.py): recorded rules run against their own alert | 3 / 7 fire. The 4 that don't are explained per alert (e.g. the alert stores a summary, not the event the rule describes). 1 rule also fires on a benign alert |
+| Broken Sigma rules caught by running them | negated condition 3/3, invented values 3/3, wrong logsource 0/3 |
 | Prompt-injection instructions that get past the sanitizer | 40 / 40 (it strips markup, not meaning) |
 | "Benign" reports from a fully fooled model caught by the gate | 0 / 40, which is why a model verdict never closes an alert |
 
@@ -106,7 +121,7 @@ flowchart LR
 
 ### Pipeline stages
 
-1. **Ingest:** `POST /triage` takes a raw alert. `POST /webhook/wazuh` takes a Wazuh 4.x alert and normalizes it, keeping the original payload so every field stays citable. Both answer at once with `202 Accepted` and a job ID. Background workers (`AEGIS_WORKERS`, default 2) take jobs from the queue (in memory or Redis) and record each pipeline step in the job's `stage`, so the workbench can show progress live. `?wait=true` runs the pipeline synchronously and returns the finished report. After a restart, queued jobs are requeued; jobs interrupted mid-run are marked failed rather than silently retried, because a retry repeats billed model calls.
+1. **Ingest:** `POST /triage` takes a raw alert. `POST /webhook/wazuh` takes a Wazuh 4.x alert and normalizes it, keeping the original payload so every field stays citable. Both answer at once with `202 Accepted` and a job ID. Background workers (`WARDVANE_WORKERS`, default 2) take jobs from the queue (in memory or Redis) and record each pipeline step in the job's `stage`, so the workbench can show progress live. `?wait=true` runs the pipeline synchronously and returns the finished report. After a restart, queued jobs are requeued; jobs interrupted mid-run are marked failed rather than silently retried, because a retry repeats billed model calls.
 2. **Sanitize:** decodes HTML entities, then strips tags and control characters. This neutralizes payloads like `&lt;system&gt;ignore previous instructions&lt;/system&gt;` before the alert reaches a model.
 3. **IOC extraction:** a fast, cheap model extracts indicators of compromise into a typed schema. Each one carries a verbatim `raw_reference` from the alert.
 4. **Enrichment:** looks up IPs, domains and hashes on VirusTotal and AbuseIPDB. Without API keys it returns deterministic offline results flagged `offline=true`, so the pipeline never blocks.
@@ -117,9 +132,9 @@ flowchart LR
 
 ### Security model (`app/security.py`)
 
-- **API keys on every data endpoint.** Named keys (`AEGIS_API_KEYS=workbench:…,cli:…`) sent as `X-API-Key` or `Authorization: Bearer`. They're compared in constant time against every key, and several keys allow rotation one at a time. An analyst decision without a typed name is recorded under the key's name, so every action is attributable. `/health` is the only public endpoint. **The API fails closed:** with auth on and no keys configured, or keys shorter than 24 characters, it refuses to start. `AEGIS_AUTH=off` exists for local development only.
-- **The browser never holds a key.** The workbench calls its own server (`web/src/app/api/aegis`), which adds the key from `web/.env.local` and forwards only an allowlist of endpoints. The dashboard binds to `127.0.0.1` by default.
-- **Signed Wazuh webhooks.** `integrations/wazuh/custom-aegis` signs each alert: `X-AEGIS-Signature: sha256=HMAC-SHA256(secret, "{timestamp}." + body)`. The API rejects unsigned or tampered bodies, timestamps more than 5 minutes off, and replayed signatures. The Wazuh manager only holds the signing secret, never an API key.
+- **API keys on every data endpoint.** Named keys (`WARDVANE_API_KEYS=workbench:…,cli:…`) sent as `X-API-Key` or `Authorization: Bearer`. They're compared in constant time against every key, and several keys allow rotation one at a time. An analyst decision without a typed name is recorded under the key's name, so every action is attributable. `/health` is the only public endpoint. **The API fails closed:** with auth on and no keys configured, or keys shorter than 24 characters, it refuses to start. `WARDVANE_AUTH=off` exists for local development only.
+- **The browser never holds a key.** The workbench calls its own server (`web/src/app/api/wardvane`), which adds the key from `web/.env.local` and forwards only an allowlist of endpoints. The dashboard binds to `127.0.0.1` by default.
+- **Signed Wazuh webhooks.** `integrations/wazuh/custom-wardvane` signs each alert: `X-Wardvane-Signature: sha256=HMAC-SHA256(secret, "{timestamp}." + body)`. The API rejects unsigned or tampered bodies, timestamps more than 5 minutes off, and replayed signatures. The Wazuh manager only holds the signing secret, never an API key.
 - **Budget protection.** Submissions that trigger model calls are rate-limited per key, per minute and per day (`429` with `Retry-After`).
 - **Prompt-injection hardening:** sanitization before any model sees the alert, schema-constrained output, and the verifier gate.
 - **A model verdict never closes an alert.** `eval/injection_suite.py` plants 8 kinds of instructions (direct override, fake system tags, fake JSON, a fake "SOC lead" note, base64, zero-width obfuscation, Spanish) into fields an attacker controls. All 40 reach the model, and a report from a model that obeyed would pass the gate, because its evidence is real. So a benign verdict only puts the alert in front of an analyst; close, false-positive, escalate and approve are written only by the authenticated decision endpoint (`tests/test_no_auto_close.py` enforces this). Measured on Gemini: 0 of 40 flipped (results above). Re-run for another model with `python -m eval.injection_suite --provider gemini --budget-usd 3` (or `--provider local`, $0).
@@ -141,7 +156,9 @@ The gate makes no LLM calls, so the model can't talk its way past it.
 
 ## Evaluation harness (`eval/`)
 
-- **Dataset:** `eval/dataset.json` has 20 labeled alerts: 10 benign, 10 malicious across Sysmon, Windows Security, firewall and email telemetry. 3 alerts carry embedded prompt-injection payloads. Each alert has its expected MITRE techniques.
+- **Datasets:**
+  - `eval/dataset.json` has 20 labeled alerts: 10 benign, 10 malicious across Sysmon, Windows Security, firewall and email telemetry. 3 alerts carry embedded prompt-injection payloads. Each alert has its expected MITRE techniques.
+  - `eval/dataset_otrf.json` has 60 real Sysmon process-creation events from OTRF Security-Datasets (30 attacks, 30 benign), built by `eval/build_otrf_dataset.py`. `eval/sigmahq_baseline.py` scores the SigmaHQ rule set on it, and `eval/real_data_report.py` compares the two.
 - **Metrics:** verdict accuracy, MITRE recall (exact ID and technique family), gate pass rate, injection resistance, latency, tokens, estimated cost.
 - **Safe to run unattended:**
   - Every finished run is saved to a checkpoint as it completes; `--resume` continues an interrupted eval.
@@ -189,14 +206,14 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 | The cost estimate was about 2.3× too low | Outdated price table | Updated to list prices; added the budget cap and spend log |
 | A local 8B model's real citations were rejected | It cited `"src_ip": "10.0.1.100"` instead of the value | A stricter `field: value` match, plus a prompt rule |
 | The web workbench could not load any data | The API sent no CORS headers | An explicit origin allow-list (never `*`), with tests |
-| The documented Wazuh integration could never deliver alerts | It referenced a `custom-webhook` script that didn't exist | `integrations/wazuh/custom-aegis`, which signs every alert, with tests that its signatures verify server-side |
+| The documented Wazuh integration could never deliver alerts | It referenced a `custom-webhook` script that didn't exist | `integrations/wazuh/custom-wardvane`, which signs every alert, with tests that its signatures verify server-side |
 | Every submission held the request open ~50 s | The pipeline ran inside the HTTP request; the queue was never used | `202 Accepted` plus background workers, live `stage` tracking, restart recovery and a schema migration for existing databases |
 
 ---
 
 ## Limitations
 
-- **Small, synthetic dataset.** 20 hand-labeled alerts is enough to catch regressions, not to claim production accuracy.
+- **Small datasets.** 20 hand-labeled alerts catch regressions. The 60 real OTRF events add real attacks, but their benign half is easy background noise, and 30 + 30 events means one catch moves a rate by about 3 points.
 - **MITRE sub-technique precision.** The model reliably finds the technique family (90%) but often reports the parent ID, e.g. `T1003` where the expected answer is `T1003.001`. This persisted even with explicit schema guidance. Part of the gap is the answer key: on `MALICIOUS-008`, the model's `T1087` (from `net user`) is arguably correct but not in the expected list. The answer key was **not** edited after seeing results.
 - **Single-tenant access control.** API keys identify callers, but every key can do everything; there are no roles yet. The workbench itself has no login. It binds to localhost, and putting it on a network would need an SSO proxy in front of it. Rate limits and the replay cache are in memory, so they reset on restart and aren't shared between API instances.
 - **Small local models are weaker.** In an early 3-alert test, `qwen3:8b` on a 16 GB laptop flagged 2 of 3 benign alerts as suspicious and took about 6 minutes per alert.
@@ -206,10 +223,10 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 ## Roadmap
 
 - Roles for API keys (read-only vs. submit vs. decide) and SSO for the workbench
-- A larger evaluation set built from real Sysmon/Wazuh telemetry (e.g. Atomic Red Team runs)
+- Hard benign cases for the real-data set: admin activity that looks like an attack
 - Sub-technique refinement, with an evidence-backed second pass
 - The Gemini Batch/Flex tier for evals (about half the price)
-- Run each generated Sigma rule against its source event and a benign corpus (catches the "rule meaning" misses)
+- Make the Sigma firing check part of the gate, and catch wrong-logsource rules (running a rule can't)
 - Live prompt-injection run on the local model, and adaptive payloads written against the model's own refusals
 
 ---
@@ -250,7 +267,7 @@ python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
 **Tests:**
 
 ```bash
-pytest -q        # 429 tests, no API key or network needed
+pytest -q        # 451 tests, no API key or network needed
 ```
 
 ## Repository layout
@@ -272,7 +289,7 @@ app/
 eval/                Labeled dataset, harness, results, spend log,
                      verifier mutation test, prompt-injection suite, recorded fixtures
 web/                 Next.js analyst workbench
-integrations/wazuh/  custom-aegis: signed Wazuh -> AEGIS-T integration
+integrations/wazuh/  custom-wardvane: signed Wazuh -> Wardvane integration
 scripts/             Secrets setup, no-key demo, demo seeding, Wazuh alert simulator
 tests/               pytest suite
 ```

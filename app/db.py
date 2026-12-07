@@ -3,7 +3,7 @@ Persistence layer — synchronous SQLAlchemy, SQLite (default) or PostgreSQL.
 
 Backend selection:
   DATABASE_URL set  → PostgreSQL (or any SQLAlchemy-compatible URL)
-  DATABASE_URL unset → SQLite file  aegis_soc.db  in the working directory
+  DATABASE_URL unset → SQLite file  wardvane.db  in the working directory
 
 All public functions are synchronous; call them from async contexts via
 asyncio.get_event_loop().run_in_executor().
@@ -92,7 +92,7 @@ def init_db(database_url: str | None = None) -> None:
     global _engine
     if database_url is None and _engine is not None:
         return
-    url = database_url or os.environ.get("DATABASE_URL", "") or "sqlite:///aegis_soc.db"
+    url = database_url or os.environ.get("DATABASE_URL", "") or "sqlite:///wardvane.db"
     _engine = _make_engine(url)
     _metadata.create_all(_engine)
     _migrate(_engine)

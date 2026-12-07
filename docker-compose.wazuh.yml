@@ -1,4 +1,4 @@
-# Wazuh single-node stack for local AEGIS-T integration testing
+# Wazuh single-node stack for local Wardvane integration testing
 #
 # Prerequisites
 # -------------
@@ -11,20 +11,20 @@
 #
 # Webhook integration
 # -------------------
-# After the stack is healthy, have Wazuh send alerts to AEGIS-T, signed with
-# AEGIS_WEBHOOK_SECRET (run scripts/setup_secrets.py to generate it):
+# After the stack is healthy, have Wazuh send alerts to Wardvane, signed with
+# WARDVANE_WEBHOOK_SECRET (run scripts/setup_secrets.py to generate it):
 #
 #   1. Install the signing integration in the manager container:
-#        docker compose -f docker-compose.wazuh.yml cp integrations/wazuh/custom-aegis \
-#            wazuh.manager:/var/ossec/integrations/custom-aegis
+#        docker compose -f docker-compose.wazuh.yml cp integrations/wazuh/custom-wardvane \
+#            wazuh.manager:/var/ossec/integrations/custom-wardvane
 #        docker compose -f docker-compose.wazuh.yml exec wazuh.manager bash -c \
-#            "chmod 750 /var/ossec/integrations/custom-aegis && chown root:wazuh /var/ossec/integrations/custom-aegis"
+#            "chmod 750 /var/ossec/integrations/custom-wardvane && chown root:wazuh /var/ossec/integrations/custom-wardvane"
 #
 #   2. Add inside <ossec_config> in /var/ossec/etc/ossec.conf:
 #        <integration>
-#          <name>custom-aegis</name>
+#          <name>custom-wardvane</name>
 #          <hook_url>http://host.docker.internal:8000/webhook/wazuh</hook_url>
-#          <api_key>PASTE_AEGIS_WEBHOOK_SECRET_HERE</api_key>
+#          <api_key>PASTE_WARDVANE_WEBHOOK_SECRET_HERE</api_key>
 #          <level>7</level>
 #          <alert_format>json</alert_format>
 #        </integration>

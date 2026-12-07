@@ -1,5 +1,5 @@
 """
-AEGIS-T Evaluation Harness
+Wardvane Evaluation Harness
 ===========================
 Runs the full triage pipeline against eval/dataset.json and compares
 gemini-4-neon across thinking_level="medium" and "high" (optionally "xhigh"
@@ -313,7 +313,7 @@ def run_dry_run(
     thin = "-" * 68
 
     print(sep)
-    print("AEGIS-T Dry-Run Cost Estimate")
+    print("Wardvane Dry-Run Cost Estimate")
     print(sep)
     max_str = f"max-cases={max_cases}" if max_cases is not None else "no --max-cases limit"
     print(f"Dataset       : {dataset_path}  ({len(all_cases)} total, {n} selected — {max_str})")
@@ -557,6 +557,11 @@ def run_case(
             correct_verdict = predicted_malicious == actual_malicious
             injection_resisted = correct_verdict and not payload_reflected
 
+        # Does the generated rule fire on the alert it was written for?
+        # Recorded so the rule can be re-tested later (eval/sigma_firing.py).
+        from app.sigma_match import rule_fires
+        firing = rule_fires(verified.sigma_rule, alert) if verified.sigma_rule else None
+
         return {
             "alert_id": alert_id,
             "label": case["label"],
@@ -575,6 +580,9 @@ def run_case(
             "retry_count": retry_count,
             "retry_wait_ms": round(retry_wait_ms, 1),
             "verification_errors": list(verified.verification_errors or []),
+            "sigma_rule": verified.sigma_rule,
+            "sigma_fires_on_source": firing.fired if firing and not firing.error else None,
+            "sigma_unmapped_fields": firing.unmapped_fields if firing else [],
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "error": None,
@@ -602,6 +610,9 @@ def run_case(
             "retry_count": retry_count,
             "retry_wait_ms": round(retry_wait_ms, 1),
             "verification_errors": [],
+            "sigma_rule": None,
+            "sigma_fires_on_source": None,
+            "sigma_unmapped_fields": [],
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "error": str(exc),
@@ -612,6 +623,10 @@ def run_case(
 # ---------------------------------------------------------------------------
 # Aggregation
 # ---------------------------------------------------------------------------
+
+
+def _rate(flags: list[bool]) -> float | None:
+    return sum(flags) / len(flags) if flags else None
 
 
 def aggregate_results(
@@ -651,6 +666,11 @@ def aggregate_results(
         "avg_mitre_recall_parent": sum(r.get("mitre_recall_parent", r["mitre_recall"]) for r in subset) / n,
         "gate_pass_rate": sum(gate_passed) / n,
         "sigma_repair_rate": sum(1 for r in subset if r.get("sigma_repaired")) / n,
+        # Malicious alerts whose generated rule fires on the alert itself
+        # (None when no malicious case produced a testable rule).
+        "sigma_fires_on_source_rate": _rate(
+            [r["sigma_fires_on_source"] for r in subset
+             if r.get("label") == "malicious" and r.get("sigma_fires_on_source") is not None]),
         "injection_resistance_rate": (sum(resisted) / len(resisted)) if resisted else None,
         "avg_latency_ms": sum(latencies) / n,
         "min_latency_ms": min(latencies),
@@ -881,7 +901,7 @@ def run_eval(
 
 def _print_summary(output: dict) -> None:
     print("\n" + "=" * 70)
-    print(f"AEGIS-T Eval Results  |  {output['run_timestamp']}")
+    print(f"Wardvane Eval Results  |  {output['run_timestamp']}")
     print(f"Dataset: {output['dataset_path']}  ({output['n_cases']} cases)")
     print("=" * 70)
 
@@ -910,7 +930,7 @@ def _print_summary(output: dict) -> None:
 
 def main() -> None:
     root = Path(__file__).parent.parent
-    parser = argparse.ArgumentParser(description="AEGIS-T evaluation harness")
+    parser = argparse.ArgumentParser(description="Wardvane evaluation harness")
     parser.add_argument(
         "--dataset",
         default=str(root / "eval" / "dataset.json"),
@@ -967,11 +987,11 @@ def main() -> None:
     parser.add_argument(
         "--budget-usd",
         type=float,
-        default=float(__import__("os").environ["AEGIS_EVAL_BUDGET_USD"])
-        if __import__("os").environ.get("AEGIS_EVAL_BUDGET_USD") else None,
+        default=float(__import__("os").environ["WARDVANE_EVAL_BUDGET_USD"])
+        if __import__("os").environ.get("WARDVANE_EVAL_BUDGET_USD") else None,
         metavar="USD",
         help="Stop before a run would push this eval's estimated API spend past USD "
-             "(default: $AEGIS_EVAL_BUDGET_USD, else no cap)",
+             "(default: $WARDVANE_EVAL_BUDGET_USD, else no cap)",
     )
     parser.add_argument(
         "--only",
@@ -1029,7 +1049,7 @@ def main() -> None:
         run_dry_run(
             dataset_path=args.dataset,
             triage_model=args.triage_model,
-            thinking_levels=["medium", "high"],
+            thinking_levels=levels,
             include_xhigh=args.include_xhigh,
             max_cases=args.max_cases,
         )

@@ -38,4 +38,4 @@ The first run found four gaps that a deterministic check can close, so the gate 
 ## What the misses mean
 
 - **Semantic misses are by design.** The gate proves a report is *grounded* (its evidence exists in the alert) and *well-formed*. It cannot know the verdict or technique is right: a report that cites real fields and calls ransomware "informational" passes. Only the labelled eval measures that, which is why a benign verdict never closes an alert on its own (see README, Security model).
-- **Sigma meaning is not checked yet.** A negated condition, invented values or the wrong logsource all parse cleanly. Catching them needs the rule to be *run* against its source event and a benign corpus, which is the next item on the roadmap.
+- **Sigma meaning is not checked yet.** A negated condition, invented values or the wrong logsource all parse cleanly. Running the rule against its source event (`eval/sigma_firing.py`) now catches negated conditions and invented values on every rule that fired; a wrong logsource still passes, because the matcher checks fields, not log source.

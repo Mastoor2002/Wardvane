@@ -77,7 +77,7 @@ export default function DecisionPanel({ job, onDecision }: Props) {
             onClick={() => decide(d.value as AnalystDecision)}
             className={`rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
               i === 0
-                ? "bg-ink text-white hover:bg-ink/90"
+                ? "bg-hud text-paper hover:bg-hud-glow"
                 : d.value === "ESCALATE"
                 ? "border border-sev-critical/40 text-sev-critical hover:bg-failed-tint"
                 : "border border-rule text-ink hover:bg-paper"

@@ -60,7 +60,7 @@ export default function EvidenceView({ rawLog, citations, verificationErrors, sh
                 <span className="flex items-start gap-2.5">
                   <span
                     className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-[0.6875rem] font-bold ${
-                      bad ? "bg-failed text-white" : "bg-marker text-marker-edge"
+                      bad ? "bg-failed text-paper" : "bg-marker text-marker-edge"
                     }`}
                   >
                     {n}

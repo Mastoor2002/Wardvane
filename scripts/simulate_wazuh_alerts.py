@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Atomic Red Team / Wazuh alert simulator for AEGIS-T.
+Atomic Red Team / Wazuh alert simulator for Wardvane.
 
 Sends a set of realistic Wazuh-format JSON alerts to POST /webhook/wazuh.
 Use this to test the webhook endpoint without a live Wazuh deployment.
 
-Alerts are signed with AEGIS_WEBHOOK_SECRET (from the environment) exactly
+Alerts are signed with WARDVANE_WEBHOOK_SECRET (from the environment) exactly
 like the real Wazuh integration, so load .env first:  set -a; source .env; set +a
 
 Usage:
@@ -186,18 +186,18 @@ _ALERTS: dict[str, dict[str, Any]] = {
 # ---------------------------------------------------------------------------
 
 def _signature_headers(body: bytes) -> dict:
-    """Sign like the real Wazuh integration (integrations/wazuh/custom-aegis)."""
+    """Sign like the real Wazuh integration (integrations/wazuh/custom-wardvane)."""
     import hashlib
     import hmac
     import os
     import time
 
-    secret = os.environ.get("AEGIS_WEBHOOK_SECRET", "")
+    secret = os.environ.get("WARDVANE_WEBHOOK_SECRET", "")
     if not secret:
         return {}
     ts = int(time.time())
     mac = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256)
-    return {"X-AEGIS-Timestamp": str(ts), "X-AEGIS-Signature": f"sha256={mac.hexdigest()}"}
+    return {"X-Wardvane-Timestamp": str(ts), "X-Wardvane-Signature": f"sha256={mac.hexdigest()}"}
 
 
 def send_alert(url: str, alert: dict, case_name: str) -> None:
@@ -223,8 +223,8 @@ def send_alert(url: str, alert: dict, case_name: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Simulate Wazuh alerts against AEGIS-T")
-    parser.add_argument("--url", default="http://localhost:8000", help="AEGIS-T API base URL")
+    parser = argparse.ArgumentParser(description="Simulate Wazuh alerts against Wardvane")
+    parser.add_argument("--url", default="http://localhost:8000", help="Wardvane API base URL")
     parser.add_argument("--case", choices=list(_ALERTS), help="Send a single case; omit for all")
     args = parser.parse_args()
 

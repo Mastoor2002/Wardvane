@@ -1,20 +1,20 @@
 #!/var/ossec/framework/python/bin/python3
 """
-Wazuh -> AEGIS-T integration: forwards alerts to POST /webhook/wazuh, signed.
+Wazuh -> Wardvane integration: forwards alerts to POST /webhook/wazuh, signed.
 
-Wazuh runs custom integrations as:  custom-aegis <alert_file> <api_key> <hook_url>
+Wazuh runs custom integrations as:  custom-wardvane <alert_file> <api_key> <hook_url>
 The <api_key> value from ossec.conf is used as the HMAC signing secret
-(the same value as AEGIS_WEBHOOK_SECRET on the AEGIS-T server), so the
-manager never holds an AEGIS-T API key.
+(the same value as WARDVANE_WEBHOOK_SECRET on the Wardvane server), so the
+manager never holds an Wardvane API key.
 
 Each request carries
-  X-AEGIS-Timestamp: <unix seconds>
-  X-AEGIS-Signature: sha256=<hex HMAC-SHA256(secret, f"{timestamp}." + body)>
+  X-Wardvane-Timestamp: <unix seconds>
+  X-Wardvane-Signature: sha256=<hex HMAC-SHA256(secret, f"{timestamp}." + body)>
 
 Install (inside the manager container):
-  cp custom-aegis /var/ossec/integrations/custom-aegis
-  chmod 750 /var/ossec/integrations/custom-aegis
-  chown root:wazuh /var/ossec/integrations/custom-aegis
+  cp custom-wardvane /var/ossec/integrations/custom-wardvane
+  chmod 750 /var/ossec/integrations/custom-wardvane
+  chown root:wazuh /var/ossec/integrations/custom-wardvane
 Standard library only.
 """
 import hashlib
@@ -32,7 +32,7 @@ TIMEOUT_S = 15
 def log(message: str) -> None:
     try:
         with open(LOG_FILE, "a") as fh:
-            fh.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} custom-aegis: {message}\n")
+            fh.write(f"{time.strftime('%Y/%m/%d %H:%M:%S')} custom-wardvane: {message}\n")
     except OSError:
         pass
 
@@ -51,16 +51,16 @@ def build_request(alert: dict, secret: str, hook_url: str, now: int | None = Non
         method="POST",
         headers={
             "Content-Type": "application/json",
-            "User-Agent": "wazuh-custom-aegis/1.0",
-            "X-AEGIS-Timestamp": str(ts),
-            "X-AEGIS-Signature": sign(secret, body, ts),
+            "User-Agent": "wazuh-custom-wardvane/1.0",
+            "X-Wardvane-Timestamp": str(ts),
+            "X-Wardvane-Signature": sign(secret, body, ts),
         },
     )
 
 
 def main(argv: list[str]) -> int:
     if len(argv) < 4:
-        log("usage: custom-aegis <alert_file> <secret> <hook_url>")
+        log("usage: custom-wardvane <alert_file> <secret> <hook_url>")
         return 2
     alert_file, secret, hook_url = argv[1], argv[2], argv[3]
     if len(secret) < 24:
@@ -79,7 +79,7 @@ def main(argv: list[str]) -> int:
     except urllib.error.HTTPError as exc:
         log(f"alert {alert.get('id', '?')} rejected: HTTP {exc.code} {exc.read()[:200]!r}")
     except (urllib.error.URLError, TimeoutError) as exc:
-        log(f"AEGIS-T unreachable at {hook_url}: {exc}")
+        log(f"Wardvane unreachable at {hook_url}: {exc}")
     return 1
 
 

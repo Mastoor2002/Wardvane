@@ -1,5 +1,5 @@
 """
-Wazuh → AEGIS-T alert normalizer.
+Wazuh → Wardvane alert normalizer.
 
 Maps real Wazuh 4.x JSON webhook payloads to the flat ``raw_log`` dict
 expected by the triage pipeline.  The original payload is preserved under

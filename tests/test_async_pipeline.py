@@ -19,7 +19,7 @@ ALERT = {"alert_id": "ASYNC-1", "raw_log": {"process_name": "powershell.exe", "s
 
 @pytest.fixture()
 def env(monkeypatch):
-    monkeypatch.setenv("AEGIS_WORKERS", "2")
+    monkeypatch.setenv("WARDVANE_WORKERS", "2")
     init_db("sqlite:///:memory:")
     init_queue(redis_url="")
     yield
@@ -103,7 +103,7 @@ class TestAsyncSubmit:
                 _wait_for(jid2, {"FAILED"})
 
     def test_workers_disabled_falls_back_to_synchronous(self, env, monkeypatch):
-        monkeypatch.setenv("AEGIS_WORKERS", "0")
+        monkeypatch.setenv("WARDVANE_WORKERS", "0")
         p1, p2, p3, p4 = _patched()
         with p1, p2, p3, p4:
             from app.main import app
@@ -115,7 +115,7 @@ class TestAsyncSubmit:
 
 class TestRestartRecovery:
     def test_queued_jobs_requeued_and_interrupted_jobs_failed(self, env, monkeypatch):
-        monkeypatch.setenv("AEGIS_WORKERS", "0")             # inspect the queue, don't drain it
+        monkeypatch.setenv("WARDVANE_WORKERS", "0")             # inspect the queue, don't drain it
         queued, interrupted = new_job_id(), new_job_id()
         create_job(queued, "Q-1", {"a": 1})
         create_job(interrupted, "P-1", {"a": 1})

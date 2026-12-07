@@ -1,8 +1,8 @@
 /**
- * Server-side proxy from the workbench to the AEGIS-T API.
+ * Server-side proxy from the workbench to the Wardvane API.
  *
- * The browser calls /api/aegis/...; this handler forwards the request and
- * adds the API key from AEGIS_API_KEY, which lives only in the dashboard
+ * The browser calls /api/wardvane/...; this handler forwards the request and
+ * adds the API key from WARDVANE_API_KEY, which lives only in the dashboard
  * server's environment (web/.env.local) and is never sent to browsers.
  * Only the endpoints the workbench uses are forwarded.
  */
@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const API_URL = (process.env.AEGIS_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const API_URL = (process.env.WARDVANE_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 const ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^triage$/ },
@@ -30,7 +30,7 @@ async function forward(req: NextRequest, ctx: Ctx): Promise<Response> {
     return Response.json({ detail: "Not available through the workbench proxy" }, { status: 404 });
   }
 
-  const key = process.env.AEGIS_API_KEY;
+  const key = process.env.WARDVANE_API_KEY;
   if (!key) {
     return Response.json(
       { detail: "The dashboard has no API key. Run scripts/setup_secrets.py, then restart the dashboard." },
@@ -47,7 +47,7 @@ async function forward(req: NextRequest, ctx: Ctx): Promise<Response> {
       cache: "no-store",
     });
   } catch {
-    return Response.json({ detail: `Could not reach the AEGIS-T API at ${API_URL}. Is it running?` }, { status: 502 });
+    return Response.json({ detail: `Could not reach the Wardvane API at ${API_URL}. Is it running?` }, { status: 502 });
   }
 
   const headers = new Headers({ "Content-Type": upstream.headers.get("content-type") ?? "application/json" });

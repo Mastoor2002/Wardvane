@@ -23,10 +23,10 @@ ALERT = {"alert_id": "SEC-1", "raw_log": {"process_name": "cmd.exe"}}
 
 @pytest.fixture()
 def secure(monkeypatch):
-    monkeypatch.setenv("AEGIS_AUTH", "on")
-    monkeypatch.setenv("AEGIS_API_KEYS", f"owais:{OWAIS_KEY},cli:{CLI_KEY}")
-    monkeypatch.setenv("AEGIS_WEBHOOK_SECRET", SECRET)
-    monkeypatch.setenv("AEGIS_WORKERS", "0")      # run inline so results are immediate
+    monkeypatch.setenv("WARDVANE_AUTH", "on")
+    monkeypatch.setenv("WARDVANE_API_KEYS", f"owais:{OWAIS_KEY},cli:{CLI_KEY}")
+    monkeypatch.setenv("WARDVANE_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("WARDVANE_WORKERS", "0")      # run inline so results are immediate
     init_db("sqlite:///:memory:")
     init_queue(redis_url="")
     report = _mock_triage_report()
@@ -49,8 +49,8 @@ def _key(k: str) -> dict:
 
 def _signed(body: bytes, ts: int | None = None, secret: str = SECRET) -> dict:
     ts = int(time.time()) if ts is None else ts
-    return {"Content-Type": "application/json", "X-AEGIS-Timestamp": str(ts),
-            "X-AEGIS-Signature": sign_payload(secret, body, ts)}
+    return {"Content-Type": "application/json", "X-Wardvane-Timestamp": str(ts),
+            "X-Wardvane-Signature": sign_payload(secret, body, ts)}
 
 
 # ---------------------------------------------------------------------------
@@ -95,8 +95,8 @@ class TestApiKeys:
 
 class TestStartupFailsClosed:
     def test_no_keys_refuses_to_start(self, monkeypatch):
-        monkeypatch.setenv("AEGIS_AUTH", "on")
-        monkeypatch.delenv("AEGIS_API_KEYS", raising=False)
+        monkeypatch.setenv("WARDVANE_AUTH", "on")
+        monkeypatch.delenv("WARDVANE_API_KEYS", raising=False)
         init_db("sqlite:///:memory:")
         try:
             from app.main import app
@@ -108,16 +108,16 @@ class TestStartupFailsClosed:
 
     def test_short_key_refuses_to_start(self, monkeypatch):
         from app.security import validate_config
-        monkeypatch.setenv("AEGIS_AUTH", "on")
-        monkeypatch.setenv("AEGIS_API_KEYS", "owais:short")
+        monkeypatch.setenv("WARDVANE_AUTH", "on")
+        monkeypatch.setenv("WARDVANE_API_KEYS", "owais:short")
         with pytest.raises(RuntimeError, match="too short"):
             validate_config()
 
     def test_short_webhook_secret_refuses_to_start(self, monkeypatch):
         from app.security import validate_config
-        monkeypatch.setenv("AEGIS_AUTH", "on")
-        monkeypatch.setenv("AEGIS_API_KEYS", f"owais:{OWAIS_KEY}")
-        monkeypatch.setenv("AEGIS_WEBHOOK_SECRET", "tiny")
+        monkeypatch.setenv("WARDVANE_AUTH", "on")
+        monkeypatch.setenv("WARDVANE_API_KEYS", f"owais:{OWAIS_KEY}")
+        monkeypatch.setenv("WARDVANE_WEBHOOK_SECRET", "tiny")
         with pytest.raises(RuntimeError, match="WEBHOOK_SECRET too short"):
             validate_config()
 
@@ -170,7 +170,7 @@ class TestWebhookSignatures:
         assert resp.status_code == 422
 
     def test_no_secret_configured_rejects_everything(self, secure, monkeypatch):
-        monkeypatch.delenv("AEGIS_WEBHOOK_SECRET")
+        monkeypatch.delenv("WARDVANE_WEBHOOK_SECRET")
         resp = secure.post("/webhook/wazuh", content=self.body, headers=_signed(self.body))
         assert resp.status_code == 401 and "not configured" in resp.json()["detail"]
 
@@ -181,7 +181,7 @@ class TestWebhookSignatures:
 
 class TestRateLimits:
     def test_per_minute_limit_per_key(self, secure, monkeypatch):
-        monkeypatch.setenv("AEGIS_RATE_LIMIT_PER_MIN", "2")
+        monkeypatch.setenv("WARDVANE_RATE_LIMIT_PER_MIN", "2")
         for _ in range(2):
             assert secure.post("/triage", json=ALERT, headers=_key(OWAIS_KEY)).status_code == 200
         blocked = secure.post("/triage", json=ALERT, headers=_key(OWAIS_KEY))
@@ -192,17 +192,17 @@ class TestRateLimits:
         assert secure.post("/triage", json=ALERT, headers=_key(CLI_KEY)).status_code == 200
 
     def test_daily_limit(self, secure, monkeypatch):
-        monkeypatch.setenv("AEGIS_RATE_LIMIT_PER_MIN", "0")   # 0 = no per-minute limit
-        monkeypatch.setenv("AEGIS_DAILY_SUBMISSIONS", "3")
+        monkeypatch.setenv("WARDVANE_RATE_LIMIT_PER_MIN", "0")   # 0 = no per-minute limit
+        monkeypatch.setenv("WARDVANE_DAILY_SUBMISSIONS", "3")
         codes = [secure.post("/triage", json=ALERT, headers=_key(OWAIS_KEY)).status_code for _ in range(4)]
         assert codes == [200, 200, 200, 429]
 
     def test_reads_are_not_rate_limited(self, secure, monkeypatch):
-        monkeypatch.setenv("AEGIS_RATE_LIMIT_PER_MIN", "1")
+        monkeypatch.setenv("WARDVANE_RATE_LIMIT_PER_MIN", "1")
         assert all(secure.get("/triage", headers=_key(OWAIS_KEY)).status_code == 200 for _ in range(5))
 
     def test_webhook_rate_limited(self, secure, monkeypatch):
-        monkeypatch.setenv("AEGIS_RATE_LIMIT_PER_MIN", "1")
+        monkeypatch.setenv("WARDVANE_RATE_LIMIT_PER_MIN", "1")
         body = json.dumps(_WAZUH_BASE).encode()
         assert secure.post("/webhook/wazuh", content=body, headers=_signed(body)).status_code == 200
         body2 = json.dumps({**_WAZUH_BASE, "id": "2"}).encode()

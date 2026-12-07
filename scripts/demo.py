@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-No-key demo: run the real AEGIS-T pipeline on recorded alerts.
+No-key demo: run the real Wardvane pipeline on recorded alerts.
 
 The two model calls are replayed from real Gemini output saved in
 eval/fixtures/recorded/ (LLM_PROVIDER=replay).  Everything else is the
@@ -8,7 +8,7 @@ production code path: POST /triage -> sanitizer -> IOC stage -> enrichment
 (offline) -> triage -> Sigma rendering -> verifier gate -> database.
 
 No API key, no network, no cost.  Uses a throwaway SQLite database unless
---db is given, so it never touches your real aegis_soc.db.
+--db is given, so it never touches your real wardvane.db.
 
 Usage:
     python scripts/demo.py            # print a results table
@@ -46,8 +46,8 @@ def main() -> int:
         tmp = tempfile.TemporaryDirectory()
         os.environ["DATABASE_URL"] = f"sqlite:///{Path(tmp.name) / 'demo.db'}"
     os.environ["LLM_PROVIDER"] = "replay"
-    os.environ["AEGIS_AUTH"] = "off"        # in-process only; nothing listens on a port
-    os.environ["AEGIS_WORKERS"] = "0"
+    os.environ["WARDVANE_AUTH"] = "off"        # in-process only; nothing listens on a port
+    os.environ["WARDVANE_WORKERS"] = "0"
     os.environ["VT_API_KEY"] = ""           # enrichment runs in offline mode
     os.environ["ABUSEIPDB_API_KEY"] = ""
 

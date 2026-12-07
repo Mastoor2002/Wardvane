@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
+  { href: "/command", label: "Command", match: (p: string) => p.startsWith("/command") },
   { href: "/", label: "Queue", match: (p: string) => p === "/" || p.startsWith("/jobs") },
   { href: "/submit", label: "Submit alert", match: (p: string) => p.startsWith("/submit") },
 ];
@@ -19,7 +20,7 @@ export default function Nav() {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 text-sm ${active ? "bg-paper font-medium text-ink" : "text-ink-soft hover:text-ink"}`}
+            className={`rounded-md px-3 py-1.5 text-sm ${active ? "bg-hud-deep font-medium text-hud-glow ring-1 ring-hud-dim" : "text-ink-soft hover:text-ink"}`}
           >
             {l.label}
           </Link>

@@ -5,13 +5,13 @@ services:
     environment:
       POSTGRES_USER: soc
       POSTGRES_PASSWORD: soc_secret
-      POSTGRES_DB: aegis_soc
+      POSTGRES_DB: wardvane
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U soc -d aegis_soc"]
+      test: ["CMD-SHELL", "pg_isready -U soc -d wardvane"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -39,7 +39,7 @@ volumes:
 # docker compose up -d
 #
 # Then set:
-#   export DATABASE_URL=postgresql://soc:soc_secret@localhost:5432/aegis_soc
+#   export DATABASE_URL=postgresql://soc:soc_secret@localhost:5432/wardvane
 #   export REDIS_URL=redis://localhost:6379
 #
 # Leave both unset to use SQLite + in-memory queue (offline / test mode).

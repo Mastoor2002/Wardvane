@@ -1,27 +1,31 @@
 import type { Config } from "tailwindcss";
 
-// AEGIS-T "evidence room" tokens: cool paper, slate ink, highlighter for
+// Wardvane tokens: a dark command-center palette, amber highlighter for
 // cited evidence, and a severity scale that reads at a glance.
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
-        paper: "#F4F6F8",
-        surface: "#FFFFFF",
-        ink: { DEFAULT: "#1D2939", soft: "#475467", faint: "#667085" },
-        rule: { DEFAULT: "#D0D5DD", soft: "#EAECF0" },
-        marker: { DEFAULT: "#FDE68A", strong: "#FACC15", edge: "#B45309" },
-        verified: { DEFAULT: "#067647", tint: "#ECFDF3" },
-        failed: { DEFAULT: "#B42318", tint: "#FEF3F2" },
+        // Dark command-center palette. Token names are unchanged,
+        // so every page picks it up: paper = page, surface = panel, ink = text.
+        paper: "#04070C",
+        surface: "#0A111C",
+        raised: "#0F1928",
+        ink: { DEFAULT: "#DCE6F2", soft: "#8FA3BA", faint: "#5D7089" },
+        rule: { DEFAULT: "#1B2A3D", soft: "#121D2C" },
+        marker: { DEFAULT: "#3D300A", strong: "#6B5310", edge: "#FBBF24" },
+        verified: { DEFAULT: "#34D399", tint: "#06281D" },
+        failed: { DEFAULT: "#FF5C6C", tint: "#2B0B10" },
+        hud: { DEFAULT: "#22D3EE", dim: "#0E7490", glow: "#67E8F9", deep: "#082F3A" },
         sev: {
-          critical: "#B42318",
-          high: "#C4320A",
-          medium: "#B54708",
-          low: "#1570EF",
-          info: "#667085",
+          critical: "#FF4D5E",
+          high: "#FF8A3D",
+          medium: "#FBBF24",
+          low: "#38BDF8",
+          info: "#8FA3BA",
         },
-        focus: "#1570EF",
+        focus: "#22D3EE",
       },
       fontFamily: {
         sans: ["'Public Sans Variable'", "ui-sans-serif", "system-ui", "sans-serif"],

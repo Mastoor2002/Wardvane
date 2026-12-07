@@ -25,7 +25,7 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 @pytest.fixture()
 def replay_client(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "replay")
-    monkeypatch.setenv("AEGIS_WORKERS", "0")
+    monkeypatch.setenv("WARDVANE_WORKERS", "0")
     monkeypatch.setenv("VT_API_KEY", "")
     monkeypatch.setenv("ABUSEIPDB_API_KEY", "")
     init_db("sqlite:///:memory:")

@@ -42,7 +42,7 @@ from app.wazuh_adapter import normalize_wazuh_alert
 async def _lifespan(application: FastAPI):
     # Both init_db and init_queue are idempotent: if a test fixture has
     # already injected an engine / queue, these are no-ops.
-    validate_config()          # refuse to start without API keys (unless AEGIS_AUTH=off)
+    validate_config()          # refuse to start without API keys (unless WARDVANE_AUTH=off)
     init_db()
     init_queue()
     _recover_unfinished_jobs()
@@ -55,7 +55,7 @@ async def _lifespan(application: FastAPI):
         await asyncio.gather(*workers, return_exceptions=True)
 
 
-logger = logging.getLogger("aegis.api")
+logger = logging.getLogger("wardvane.api")
 
 # Live pipeline steps, stored in the job's `stage` column so the workbench
 # can show progress while a job runs in the background.
@@ -69,9 +69,9 @@ _TERMINAL = {
 
 
 def _worker_count() -> int:
-    """Background triage workers (AEGIS_WORKERS, default 2; 0 disables)."""
+    """Background triage workers (WARDVANE_WORKERS, default 2; 0 disables)."""
     try:
-        return max(0, int(os.environ.get("AEGIS_WORKERS", "2")))
+        return max(0, int(os.environ.get("WARDVANE_WORKERS", "2")))
     except ValueError:
         return 2
 
@@ -87,11 +87,11 @@ app = FastAPI(
 def _cors_origins() -> list[str]:
     """Browser origins allowed to call the API (the analyst workbench).
 
-    Explicit allow-list, never "*": AEGIS_CORS_ORIGINS is a comma-separated
+    Explicit allow-list, never "*": WARDVANE_CORS_ORIGINS is a comma-separated
     list, defaulting to the local Next.js dev server.
     """
     import os
-    raw = os.environ.get("AEGIS_CORS_ORIGINS") or "http://localhost:3000,http://127.0.0.1:3000"
+    raw = os.environ.get("WARDVANE_CORS_ORIGINS") or "http://localhost:3000,http://127.0.0.1:3000"
     return [o.strip() for o in raw.split(",") if o.strip()]
 
 
@@ -125,7 +125,7 @@ def _thinking_level() -> str:
     and MITRE accuracy at ~38% more latency and ~30% more cost.
     """
     import os
-    return (os.environ.get("AEGIS_THINKING_LEVEL") or "medium").strip().lower()
+    return (os.environ.get("WARDVANE_THINKING_LEVEL") or "medium").strip().lower()
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +141,7 @@ async def _run_triage_pipeline(
       2. Sanitize + mark PROCESSING
       3. Extract IOCs          gemini-4-hydrogen  thinking_level=low
       4. Enrich IOCs           VirusTotal + AbuseIPDB (offline mock when keys absent)
-      5. Kill-chain triage     gemini-4-neon  thinking_level=$AEGIS_THINKING_LEVEL (default medium)
+      5. Kill-chain triage     gemini-4-neon  thinking_level=$WARDVANE_THINKING_LEVEL (default medium)
       6. Deterministic gate    citation check + pySigma validation
       7. Persist final status  READY_FOR_ANALYST | FAILED_VERIFICATION
 

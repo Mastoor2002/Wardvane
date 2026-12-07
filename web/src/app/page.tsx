@@ -100,7 +100,7 @@ export default function QueuePage() {
         </div>
         <Link
           href="/submit"
-          className="rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white hover:bg-ink/90"
+          className="rounded-md bg-hud px-3.5 py-2 text-sm font-semibold text-paper hover:bg-hud-glow"
         >
           Submit alert
         </Link>
@@ -121,7 +121,7 @@ export default function QueuePage() {
                 setOffset(0);
               }}
               className={`rounded-md px-3 py-1 text-sm ${
-                status === v.value ? "bg-ink font-medium text-white" : "text-ink-soft hover:text-ink"
+                status === v.value ? "bg-hud-deep font-medium text-hud-glow ring-1 ring-hud-dim" : "text-ink-soft hover:text-ink"
               }`}
             >
               {v.label}

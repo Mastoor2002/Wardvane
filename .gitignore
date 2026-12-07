@@ -28,3 +28,6 @@ eval/*.partial.jsonl
 # --- not part of the project ----------------------------------------------
 scratch/
 Claude outputs/
+
+# --- downloaded third-party data (eval/fetch_external.py) ------------------
+eval/external/

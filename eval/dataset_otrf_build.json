@@ -1,0 +1,313 @@
+{
+ "recordings": 113,
+ "attack_events_found": 38,
+ "techniques_found": 29,
+ "benign_candidates": 110,
+ "benign_after_dedupe": 52,
+ "malicious_cases": 30,
+ "benign_cases": 30,
+ "fields_masked": 8,
+ "seed": 7,
+ "skipped": [
+  {
+   "recording": "aadinternals_export_adfsdatabaseconfig_remotely.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "cmd_dumping_ntds_dit_file_volume_shadow_copy.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "cmd_process_herpaderping_mimiexplorer.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "cmd_psh_stop_netprofm_eventlog_after_reboot.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "cmd_psh_stop_netprofm_eventlog_before_reboot.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "cmd_stop_event_logging_controlset001_minint_key.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_com_wsman_automation.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "covenant_copy_smb_CreateRequest.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "covenant_dcom_executeexcel4macro_allowed.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_dcom_executeexcel4macro_blocked.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "covenant_dcom_iertutil_dll_hijack.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_dcom_registerxll.zip",
+   "reason": "no process event matches the operator commands (best 0.40)"
+  },
+  {
+   "recording": "covenant_dcsync_dcerpc_drsuapi_DsGetNCChanges.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "covenant_getdomaingroup_ldap_searchrequest_domain_admins.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "covenant_installutil.zip",
+   "reason": "no process event matches the operator commands (best 0.50)"
+  },
+  {
+   "recording": "covenant_lolbin_wuauclt_createremotethread.zip",
+   "reason": "no process event matches the operator commands (best 0.40)"
+  },
+  {
+   "recording": "covenant_psremoting_command.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_psremoting_grunt.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "covenant_sharpsc_create_dcerpc_smb_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_sharpsc_query_dcerpc_smb_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_sharpsc_start_dcerpc_smb_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_sharpsc_stop_dcerpc_smb_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_sharpwmi_create_dcerpc_wmi.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "covenant_wmi_remote_event_subscription_ActiveScriptEventConsumers.zip",
+   "reason": "no operator commands in adversary_view"
+  },
+  {
+   "recording": "covenant_wmi_wbemcomn_dll_hijack.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_dcom_shellwindows_stager.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_dcsync_dcerpc_drsuapi_DsGetNCChanges.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_dllinjection_LoadLibrary_CreateRemoteThread.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_find_localadmin_smb_svcctl_OpenSCManager.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_getsession_dcerpc_smb_srvsvc_NetSessEnum.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_launcher_vbs.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_mimikatz_backupkeys_dcerpc_smb_lsarpc.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_mimikatz_extract_keys.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_mimikatz_logonpasswords.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_mimikatz_lsadump_inject_protected_mode.zip",
+   "reason": "no metadata"
+  },
+  {
+   "recording": "empire_mimikatz_lsadump_patch.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_mimikatz_sam_access.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_monologue_netntlm_downgrade.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_msbuild_dcerpc_wmi_smb.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_ninjacopy_dumping_ntds_dit_file.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_over_pth_patch_lsass.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_persistence_registry_modification_run_keys_elevated_user.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "empire_persistence_registry_modification_run_keys_standard_user.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_powerdump_sam_access.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_powerview_ldap_ntsecuritydescriptor.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_psexec_dcerpc_tcp_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_psinject_PEinjection.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_psremoting_stager.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_schtasks_creation_execution_elevated_user.zip",
+   "reason": "no process event matches the operator commands (best 0.17)"
+  },
+  {
+   "recording": "empire_schtasks_creation_standard_user.zip",
+   "reason": "no process event matches the operator commands (best 0.33)"
+  },
+  {
+   "recording": "empire_smbexec_dcerpc_smb_svcctl.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_uac_shellapi_fodhelper.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_wmi_dcerpc_wmi_IWbemServices_ExecMethod.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "empire_wmi_local_event_subscriptions_elevated_user.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "msf_record_mic.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_cmstp_execution_bypassuac.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_control_panel_execution.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_disable_eventlog_service_startuptype_modification.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_hh_local_html_payload.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_input_capture_promptforcreds.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "psh_lsass_memory_dump_comsvcs.zip",
+   "reason": "no process event matches the operator commands (best 0.57)"
+  },
+  {
+   "recording": "psh_mavinject_dll_notepad.zip",
+   "reason": "no process event matches the operator commands (best 0.50)"
+  },
+  {
+   "recording": "psh_metasploit_stop_netprofm_eventlog_after_reboot.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_metasploit_stop_netprofm_eventlog_before_reboot.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_mshta_html_application_execution.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_powershell_httplistener.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "psh_stop_event_logging_controlset001_minint_key.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_stop_event_logging_controlset_minint_key.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "psh_windows_vault_web_credentials.zip",
+   "reason": "no Sysmon process events"
+  },
+  {
+   "recording": "rdp_interactive_taskmanager_lsass_dump.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "reg_disable_eventlog_service_startuptype_modification_via_registry.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "reg_meterpreter_process_commandline_logging_disabled.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "reg_stop_event_logging_controlset001_minint_key.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "reg_stop_event_logging_controlset_minint_key.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  },
+  {
+   "recording": "schtask_modification.zip",
+   "reason": "no process event matches the operator commands (best 0.00)"
+  }
+ ]
+}

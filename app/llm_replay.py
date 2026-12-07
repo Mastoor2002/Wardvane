@@ -41,7 +41,7 @@ class Recording:
 
 
 def fixtures_dir() -> Path:
-    return Path(os.environ.get("AEGIS_REPLAY_DIR") or _DEFAULT_DIR)
+    return Path(os.environ.get("WARDVANE_REPLAY_DIR") or _DEFAULT_DIR)
 
 
 def _prompt_key(raw_log: dict) -> str:

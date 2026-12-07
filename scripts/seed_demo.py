@@ -59,7 +59,7 @@ def main() -> None:
 
     # Authenticate like any other client: use the first configured API key.
     import os
-    first = (os.environ.get("AEGIS_API_KEYS") or "").split(",")[0]
+    first = (os.environ.get("WARDVANE_API_KEYS") or "").split(",")[0]
     headers = {"X-API-Key": first.partition(":")[2] or first} if first else {}
 
     with TestClient(app, headers=headers) as client:

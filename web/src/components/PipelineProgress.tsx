@@ -62,7 +62,7 @@ export default function PipelineProgress({ stage, createdAt, failed }: Props) {
 function StepDot({ state }: { state: string }) {
   if (state === "done") {
     return (
-      <span className="flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-verified text-white" aria-hidden>
+      <span className="flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-verified text-paper" aria-hidden>
         <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
           <path d="m3 8.5 3.2 3L13 4.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

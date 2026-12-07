@@ -19,7 +19,7 @@ export default function KillChain({ stage }: { stage?: string | null }) {
           <li key={name} aria-current={state === "now" ? "step" : undefined} className="min-w-0">
             <div
               className={`h-1.5 rounded-full ${
-                state === "now" ? "bg-ink" : state === "past" ? "bg-ink-faint/50" : "bg-rule-soft"
+                state === "now" ? "bg-hud shadow-[0_0_8px_#22D3EE]" : state === "past" ? "bg-hud-dim/60" : "bg-rule-soft"
               }`}
             />
             <p

@@ -57,7 +57,7 @@ function YamlLine({ line }: { line: string }) {
         <span className="block">
           {item[1]}
           <span className="text-ink-faint">{item[2]}</span>
-          <span className="text-[#155EEF]">{item[3]}</span>
+          <span className="text-hud-glow">{item[3]}</span>
         </span>
       );
     }
@@ -69,9 +69,9 @@ function YamlLine({ line }: { line: string }) {
     <span className="block">
       {indent}
       {dash && <span className="text-ink-faint">{dash}</span>}
-      <span className={`font-semibold ${isModifier ? "text-[#7A2E0E]" : "text-ink"}`}>{key}</span>
+      <span className={`font-semibold ${isModifier ? "text-marker-edge" : "text-ink"}`}>{key}</span>
       <span className="text-ink-faint">{colon}</span>
-      <span className="text-[#155EEF]">{rest}</span>
+      <span className="text-hud-glow">{rest}</span>
     </span>
   );
 }

@@ -146,7 +146,7 @@ export default function SubmitPage() {
             <button
               type="submit"
               disabled={!canSubmit}
-              className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md bg-hud px-4 py-2 text-sm font-semibold text-paper hover:bg-hud-glow disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? "Submitting" : "Run triage"}
             </button>

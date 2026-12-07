@@ -2,24 +2,24 @@
 API authentication, signed webhooks and submission rate limits.
 
 API keys
-    AEGIS_API_KEYS="name:key,name2:key2" — named keys, so actions are
+    WARDVANE_API_KEYS="name:key,name2:key2" — named keys, so actions are
     attributable and keys can be rotated one at a time. Clients send
     `X-API-Key: <key>` or `Authorization: Bearer <key>`. Keys are compared in
     constant time against every configured key.
 
 Signed webhooks (Wazuh)
-    AEGIS_WEBHOOK_SECRET — shared secret. The sender adds
-      X-AEGIS-Timestamp: <unix seconds>
-      X-AEGIS-Signature: sha256=<hex HMAC-SHA256(secret, f"{timestamp}." + body)>
+    WARDVANE_WEBHOOK_SECRET — shared secret. The sender adds
+      X-Wardvane-Timestamp: <unix seconds>
+      X-Wardvane-Signature: sha256=<hex HMAC-SHA256(secret, f"{timestamp}." + body)>
     Requests outside a 5-minute window, with a bad signature, or replaying a
     signature already seen are rejected.
 
 Rate limits (protect the model budget)
-    AEGIS_RATE_LIMIT_PER_MIN (default 10) and AEGIS_DAILY_SUBMISSIONS
+    WARDVANE_RATE_LIMIT_PER_MIN (default 10) and WARDVANE_DAILY_SUBMISSIONS
     (default 200) per identity, for endpoints that trigger model calls.
 
 Local development
-    AEGIS_AUTH=off disables API keys and webhook signatures. It is never the
+    WARDVANE_AUTH=off disables API keys and webhook signatures. It is never the
     default: with auth on and no keys configured, the API refuses to start.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
 
-logger = logging.getLogger("aegis.security")
+logger = logging.getLogger("wardvane.security")
 
 MIN_SECRET_LENGTH = 24
 SIGNATURE_WINDOW_S = 300
@@ -50,12 +50,12 @@ ANONYMOUS_DEV = Principal("dev")
 
 
 def auth_enabled() -> bool:
-    return (os.environ.get("AEGIS_AUTH") or "on").strip().lower() not in ("off", "false", "0", "no")
+    return (os.environ.get("WARDVANE_AUTH") or "on").strip().lower() not in ("off", "false", "0", "no")
 
 
 def _configured_keys() -> list[tuple[str, str]]:
     keys: list[tuple[str, str]] = []
-    raw = os.environ.get("AEGIS_API_KEYS") or ""
+    raw = os.environ.get("WARDVANE_API_KEYS") or ""
     for i, entry in enumerate(e.strip() for e in raw.split(",")):
         if not entry:
             continue
@@ -69,22 +69,22 @@ def _configured_keys() -> list[tuple[str, str]]:
 def validate_config() -> None:
     """Fail closed at startup instead of silently running unprotected."""
     if not auth_enabled():
-        logger.warning("AEGIS_AUTH=off: API keys and webhook signatures are DISABLED (local development only)")
+        logger.warning("WARDVANE_AUTH=off: API keys and webhook signatures are DISABLED (local development only)")
         return
     keys = _configured_keys()
     if not keys:
         raise RuntimeError(
-            "No API keys configured. Set AEGIS_API_KEYS (run scripts/setup_secrets.py), "
-            "or set AEGIS_AUTH=off for local development."
+            "No API keys configured. Set WARDVANE_API_KEYS (run scripts/setup_secrets.py), "
+            "or set WARDVANE_AUTH=off for local development."
         )
     short = [n for n, k in keys if len(k) < MIN_SECRET_LENGTH]
     if short:
         raise RuntimeError(f"API key(s) too short (min {MIN_SECRET_LENGTH} chars): {', '.join(short)}")
-    secret = os.environ.get("AEGIS_WEBHOOK_SECRET") or ""
+    secret = os.environ.get("WARDVANE_WEBHOOK_SECRET") or ""
     if not secret:
-        logger.warning("AEGIS_WEBHOOK_SECRET not set: POST /webhook/wazuh will reject every request")
+        logger.warning("WARDVANE_WEBHOOK_SECRET not set: POST /webhook/wazuh will reject every request")
     elif len(secret) < MIN_SECRET_LENGTH:
-        raise RuntimeError(f"AEGIS_WEBHOOK_SECRET too short (min {MIN_SECRET_LENGTH} chars)")
+        raise RuntimeError(f"WARDVANE_WEBHOOK_SECRET too short (min {MIN_SECRET_LENGTH} chars)")
 
 
 def _presented_key(request: Request) -> str:
@@ -152,7 +152,7 @@ def sign_payload(secret: str, body: bytes, timestamp: int) -> str:
 
 def verify_webhook(request: Request, body: bytes) -> None:
     """Raise 401 unless the webhook is correctly signed, fresh and not replayed."""
-    secret = os.environ.get("AEGIS_WEBHOOK_SECRET") or ""
+    secret = os.environ.get("WARDVANE_WEBHOOK_SECRET") or ""
     if not auth_enabled() and not secret:
         return
 
@@ -162,10 +162,10 @@ def verify_webhook(request: Request, body: bytes) -> None:
 
     if not secret:
         reject("signing secret not configured on the server")
-    ts_raw = request.headers.get("x-aegis-timestamp", "")
-    sig = request.headers.get("x-aegis-signature", "")
+    ts_raw = request.headers.get("x-wardvane-timestamp", "")
+    sig = request.headers.get("x-wardvane-signature", "")
     if not ts_raw or not sig:
-        reject("missing X-AEGIS-Timestamp or X-AEGIS-Signature header")
+        reject("missing X-Wardvane-Timestamp or X-Wardvane-Signature header")
     try:
         ts = int(ts_raw)
     except ValueError:
@@ -198,8 +198,8 @@ class RateLimiter:
         self._lock = threading.Lock()
 
     def check(self, identity: str) -> None:
-        per_min = _int_env("AEGIS_RATE_LIMIT_PER_MIN", 10)
-        per_day = _int_env("AEGIS_DAILY_SUBMISSIONS", 200)
+        per_min = _int_env("WARDVANE_RATE_LIMIT_PER_MIN", 10)
+        per_day = _int_env("WARDVANE_DAILY_SUBMISSIONS", 200)
         now = time.time()
         with self._lock:
             hits = self._hits.setdefault(identity, deque())

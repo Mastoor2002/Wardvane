@@ -1,4 +1,4 @@
-# AEGIS-T API.  Defaults to replay mode (recorded model output, no API key);
+# Wardvane API.  Defaults to replay mode (recorded model output, no API key);
 # set LLM_PROVIDER=gemini or local plus the matching settings to triage live.
 FROM python:3.12-slim
 
@@ -14,8 +14,8 @@ COPY scripts ./scripts
 # Files copied from a checkout with restrictive modes (600) would be unreadable by the app user.
 RUN chmod -R a+rX /srv
 
-RUN useradd --create-home aegis && mkdir -p /data && chown aegis /data
-USER aegis
+RUN useradd --create-home wardvane && mkdir -p /data && chown wardvane /data
+USER wardvane
 
 ENV LLM_PROVIDER=replay
 EXPOSE 8000

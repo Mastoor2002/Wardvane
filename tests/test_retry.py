@@ -738,17 +738,17 @@ class TestTimeoutHandling:
 
     def test_default_timeout_ms(self, monkeypatch):
         from app.triage_agent import _llm_timeout_ms
-        monkeypatch.delenv("AEGIS_LLM_TIMEOUT_S", raising=False)
+        monkeypatch.delenv("WARDVANE_LLM_TIMEOUT_S", raising=False)
         assert _llm_timeout_ms() == 300_000
 
     def test_env_override_timeout(self, monkeypatch):
         from app.triage_agent import _llm_timeout_ms
-        monkeypatch.setenv("AEGIS_LLM_TIMEOUT_S", "45")
+        monkeypatch.setenv("WARDVANE_LLM_TIMEOUT_S", "45")
         assert _llm_timeout_ms() == 45_000
 
     def test_bad_env_value_falls_back(self, monkeypatch):
         from app.triage_agent import _llm_timeout_ms
-        monkeypatch.setenv("AEGIS_LLM_TIMEOUT_S", "soon")
+        monkeypatch.setenv("WARDVANE_LLM_TIMEOUT_S", "soon")
         assert _llm_timeout_ms() == 300_000
 
 
