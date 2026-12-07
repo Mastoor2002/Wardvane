@@ -30,7 +30,6 @@ import pytest
 from app.sanitizer import sanitize_log
 from app.schemas import (
     EvidenceCitation,
-    ExtractedIOCs,
     MITRETechnique,
     TriageReport,
     TriageStatus,
@@ -282,10 +281,12 @@ class TestVerifyCitations:
         ok, errors = verify_citations(_make_report([citation]), telemetry)
         assert ok
 
-    def test_no_citations_passes(self):
+    def test_no_citations_fails(self):
+        # A report that cites nothing is ungrounded, not vacuously correct
+        # (found by eval/verifier_mutations.py: citation_none).
         ok, errors = verify_citations(_make_report([]), SAMPLE_TELEMETRY)
-        assert ok
-        assert errors == []
+        assert not ok
+        assert "No evidence" in errors[0]
 
 
 # ===========================================================================

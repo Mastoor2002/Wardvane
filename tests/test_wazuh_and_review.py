@@ -51,7 +51,7 @@ def client(db, q):
 # ---------------------------------------------------------------------------
 
 def _mock_triage_report():
-    from app.schemas import EnrichmentBundle, ExtractedIOCs, MITRETechnique, TriageReport, TriageStatus
+    from app.schemas import MITRETechnique, TriageReport, TriageStatus
     return TriageReport(
         alert_id="",
         severity="high",

@@ -392,9 +392,15 @@ async def samples(principal: Principal = Depends(require_api_key)):
         dataset = json.loads(path.read_text())
     except (OSError, ValueError):
         return {"samples": []}
+    from app.triage_agent import llm_provider
+    replay = llm_provider() == "replay"
+    if replay:
+        from app.llm_replay import recording_for
     out = []
     for i, case in enumerate(dataset, start=1):
         raw = case.get("raw_log", {})
+        if replay and recording_for(raw) is None:
+            continue  # replay mode can only triage alerts with recorded model output
         preview = [{"field": f, "value": str(raw[f])[:140]} for f in _SAMPLE_FIELDS if f in raw][:2]
         out.append({
             "sample_id": f"SAMPLE-{i:02d}",

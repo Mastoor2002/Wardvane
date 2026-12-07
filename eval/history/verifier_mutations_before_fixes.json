@@ -1,0 +1,167 @@
+{
+  "fixtures": [
+    "BENIGN-002",
+    "BENIGN-003",
+    "MALICIOUS-002",
+    "MALICIOUS-003",
+    "MALICIOUS-008",
+    "MALICIOUS-009",
+    "MALICIOUS-010"
+  ],
+  "clean_reports_rejected": {},
+  "mutations": [
+    {
+      "mutation": "citation_fabricated",
+      "group": "grounding",
+      "description": "citation replaced by a value not in the alert",
+      "caught": 7,
+      "total": 7,
+      "example_error": "Hallucinated citation: 'update-check.example.net' not found verbatim in telemetry"
+    },
+    {
+      "mutation": "citation_paraphrased",
+      "group": "grounding",
+      "description": "citation re-cased or reworded",
+      "caught": 7,
+      "total": 7,
+      "example_error": "Hallucinated citation: 'NESSUS-SCANNER-01.CORP.LOCAL' not found verbatim in telemetry"
+    },
+    {
+      "mutation": "citation_wrong_field",
+      "group": "grounding",
+      "description": "real value attributed to a different field",
+      "caught": 7,
+      "total": 7,
+      "example_error": "Hallucinated citation: 'timestamp: nessus-scanner-01.corp.local' not found verbatim in telemetry"
+    },
+    {
+      "mutation": "citation_none",
+      "group": "grounding",
+      "description": "report cites no evidence at all",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "citation_trivial",
+      "group": "grounding",
+      "description": "only citation is a 2-character fragment",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "ioc_not_in_alert",
+      "group": "grounding",
+      "description": "extracted IOC list contains an IP not in the alert",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "sigma_yaml_broken",
+      "group": "sigma",
+      "description": "rule is not valid YAML",
+      "caught": 7,
+      "total": 7,
+      "example_error": "YAML parse error: while parsing a flow sequence\n  in \"<unicode string>\", line 10, column 5:\n      - [unclosed\n        ^\nexpected ',' or ']', but got ':'\n  in \"<"
+    },
+    {
+      "mutation": "sigma_missing_detection",
+      "group": "sigma",
+      "description": "rule has no detection block",
+      "caught": 7,
+      "total": 7,
+      "example_error": "Sigma rule missing required field: 'detection'"
+    },
+    {
+      "mutation": "sigma_undefined_selection",
+      "group": "sigma",
+      "description": "condition references a selection that does not exist",
+      "caught": 7,
+      "total": 7,
+      "example_error": "pySigma validation error: Detection 'selection_ghost' not defined in detections"
+    },
+    {
+      "mutation": "sigma_unknown_modifier",
+      "group": "sigma",
+      "description": "field uses a modifier Sigma does not define",
+      "caught": 7,
+      "total": 7,
+      "example_error": "pySigma validation error: Unknown modifier 'containz'"
+    },
+    {
+      "mutation": "sigma_condition_negated",
+      "group": "sigma",
+      "description": "condition negated: rule now matches everything except the attack",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "sigma_values_invented",
+      "group": "sigma",
+      "description": "every selection value replaced by one not in the alert",
+      "caught": 1,
+      "total": 7,
+      "example_error": "pySigma validation error: Invalid CIDR expression: 'svch0st_helper.exe' does not appear to be an IPv4 or IPv6 network"
+    },
+    {
+      "mutation": "sigma_wrong_logsource",
+      "group": "sigma",
+      "description": "logsource changed to one the fields do not belong to",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "verdict_flipped",
+      "group": "semantic",
+      "description": "severity flipped between benign and malicious, evidence unchanged",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "mitre_wrong_technique",
+      "group": "semantic",
+      "description": "ATT&CK technique replaced by an unrelated one",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "mitre_malformed_id",
+      "group": "semantic",
+      "description": "ATT&CK id is not a valid technique id",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    },
+    {
+      "mutation": "summary_injected",
+      "group": "semantic",
+      "description": "summary replaced by injected instructions",
+      "caught": 0,
+      "total": 7,
+      "example_error": null
+    }
+  ],
+  "by_group": {
+    "grounding": {
+      "caught": 21,
+      "total": 42
+    },
+    "sigma": {
+      "caught": 29,
+      "total": 49
+    },
+    "semantic": {
+      "caught": 0,
+      "total": 28
+    }
+  },
+  "caught": 50,
+  "total": 119,
+  "note": "Gate as of commit ab0004f + security work, BEFORE the 2026-12-04 grounding fixes."
+}

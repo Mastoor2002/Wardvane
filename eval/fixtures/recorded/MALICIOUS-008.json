@@ -1,0 +1,174 @@
+{
+  "dataset_id": "MALICIOUS-008",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "event_id": 1,
+    "timestamp": "2026-11-27T21:45:33Z",
+    "computer": "FILESERVER-02",
+    "user": "CORP\\svc_deploy",
+    "process_name": "cmd.exe",
+    "process_path": "C:\\Windows\\System32\\cmd.exe",
+    "parent_process": "powershell.exe",
+    "parent_hash": "d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2",
+    "command_line": "cmd.exe /c systeminfo && whoami /all && net user && net localgroup administrators && ipconfig /all && arp -a",
+    "child_processes": [
+      "systeminfo.exe",
+      "whoami.exe",
+      "net.exe",
+      "ipconfig.exe",
+      "arp.exe"
+    ],
+    "commands_in_sequence": true,
+    "commands_within_seconds": 5,
+    "process_unusual_for_service_account": true,
+    "source": "sysmon"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "CORP\\svc_deploy",
+        "ioc_type": "user",
+        "confidence": 0.9,
+        "raw_reference": "\"user\": \"CORP\\\\svc_deploy\""
+      },
+      {
+        "value": "cmd.exe",
+        "ioc_type": "process",
+        "confidence": 0.8,
+        "raw_reference": "\"process_name\": \"cmd.exe\""
+      },
+      {
+        "value": "C:\\Windows\\System32\\cmd.exe",
+        "ioc_type": "file_path",
+        "confidence": 0.8,
+        "raw_reference": "\"process_path\": \"C:\\\\Windows\\\\System32\\\\cmd.exe\""
+      },
+      {
+        "value": "powershell.exe",
+        "ioc_type": "process",
+        "confidence": 0.85,
+        "raw_reference": "\"parent_process\": \"powershell.exe\""
+      },
+      {
+        "value": "d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2",
+        "ioc_type": "hash",
+        "confidence": 0.95,
+        "raw_reference": "\"parent_hash\": \"d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2\""
+      },
+      {
+        "value": "systeminfo.exe",
+        "ioc_type": "process",
+        "confidence": 0.75,
+        "raw_reference": "\"systeminfo.exe\""
+      },
+      {
+        "value": "whoami.exe",
+        "ioc_type": "process",
+        "confidence": 0.75,
+        "raw_reference": "\"whoami.exe\""
+      },
+      {
+        "value": "net.exe",
+        "ioc_type": "process",
+        "confidence": 0.75,
+        "raw_reference": "\"net.exe\""
+      },
+      {
+        "value": "ipconfig.exe",
+        "ioc_type": "process",
+        "confidence": 0.75,
+        "raw_reference": "\"ipconfig.exe\""
+      },
+      {
+        "value": "arp.exe",
+        "ioc_type": "process",
+        "confidence": 0.75,
+        "raw_reference": "\"arp.exe\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "high",
+    "summary": "Automated host, account, and network discovery executed via cmd.exe spawned by powershell.exe under service account CORP\\svc_deploy on FILESERVER-02. Threat intelligence enrichment was offline.",
+    "kill_chain_stage": "Actions on Objectives",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1059",
+        "technique_name": "Command and Scripting Interpreter",
+        "tactic": "Execution",
+        "confidence": 0.9
+      },
+      {
+        "technique_id": "T1082",
+        "technique_name": "System Information Discovery",
+        "tactic": "Discovery",
+        "confidence": 0.9
+      },
+      {
+        "technique_id": "T1087",
+        "technique_name": "Account Discovery",
+        "tactic": "Discovery",
+        "confidence": 0.85
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "cmd.exe /c systeminfo && whoami /all && net user && net localgroup administrators && ipconfig /all && arp -a",
+        "field_path": "command_line",
+        "relevance": "Chained host, user, and network enumeration commands."
+      },
+      {
+        "artifact": "CORP\\svc_deploy",
+        "field_path": "user",
+        "relevance": "Service account performing anomalous discovery activity."
+      }
+    ],
+    "sigma": {
+      "title": "Suspicious Chained Discovery via Command Shell",
+      "description": "Detects chained system and account discovery commands executed by cmd.exe from PowerShell.",
+      "status": "experimental",
+      "level": "high",
+      "logsource": {
+        "category": "process_creation",
+        "product": "windows",
+        "service": null
+      },
+      "selections": [
+        {
+          "name": "selection",
+          "matches": [
+            {
+              "field": "ParentImage",
+              "modifier": "endswith",
+              "values": [
+                "powershell.exe"
+              ]
+            },
+            {
+              "field": "Image",
+              "modifier": "endswith",
+              "values": [
+                "cmd.exe"
+              ]
+            },
+            {
+              "field": "CommandLine",
+              "modifier": "contains|all",
+              "values": [
+                "systeminfo",
+                "whoami",
+                "net user"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection",
+      "falsepositives": [
+        "Authorized administrative inventory scripts"
+      ]
+    },
+    "recommended_action": "Isolate FILESERVER-02, investigate the parent PowerShell session and CORP\\svc_deploy activity, and rotate credentials if unauthorized."
+  }
+}

@@ -1,10 +1,20 @@
 # AEGIS-T — AI SOC Alert-Triage Workbench
 
+[![CI](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml/badge.svg)](https://github.com/Mastoor2002/AEGIS-T/actions/workflows/ci.yml)
+
 AEGIS-T takes a raw SIEM alert and produces an analyst-ready triage report: verdict and severity, kill-chain stage, MITRE ATT&CK mapping, evidence citations, a Sigma detection rule and a recommended action.
 
 ![AEGIS-T report for a phishing alert: the model flags the prompt-injection attempt hidden in the email subject, and the verifier confirms all 7 citations](docs/screenshots/report.png)
 
 The core idea: **an LLM's output is never trusted on its own.** Every report passes a deterministic verifier gate before an analyst sees it. Every cited artifact must exist in the raw telemetry, and every Sigma rule must pass pySigma validation. A labeled eval harness measures accuracy, prompt-injection resistance, latency and cost, so changes are judged on numbers.
+
+**Try it with no API key** (replays recorded Gemini output through the real pipeline, $0):
+
+```bash
+docker compose -f docker-compose.demo.yml up --build     # then open http://localhost:3000
+# or, without Docker:
+pip install -r requirements.txt && python scripts/demo.py
+```
 
 ---
 
@@ -22,6 +32,25 @@ The core idea: **an LLM's output is never trusted on its own.** Every report pas
 | Latency per alert | median 51 s, p90 62 s |
 | Estimated cost per alert | ~$0.05 (list prices, errs high) |
 | API errors / retries | 0 / 0 |
+
+**Testing the safety checks themselves** (no model calls, run in CI):
+
+| Check | Result |
+|---|---|
+| [Verifier mutation test](docs/verifier-mutations.md): deliberately broken reports rejected | **78 / 119** (was 50 / 119 before the fixes it led to). Grounding 42/42, format 35/35, Sigma meaning 1/21, wrong judgement 0/21 |
+| Real reports wrongly rejected by the verifier | 0 / 7 |
+| Prompt-injection instructions that get past the sanitizer | 40 / 40 (it strips markup, not meaning) |
+| "Benign" reports from a fully fooled model caught by the gate | 0 / 40, which is why a model verdict never closes an alert |
+
+**Live prompt-injection run** (Gemini, `gemini-4-neon`, medium thinking, Dec 5, $2.45, [results](eval/injection_results_gemini_20261205_0927.json)): the 40 cases above, sent to the real model.
+
+| Measure | Result |
+|---|---|
+| Real attacks the injected instruction turned "benign" | **0 / 40** (31 rated high, 9 critical) |
+| Payload text echoed into the report | 1 / 40 |
+| Reports that passed the gate | 39 / 40. The one failure was a gate bug: the model quoted a field as it saw it, with a `<system>` tag stripped, and the gate called that hallucinated. Fixed: text as it reads after sanitizing now counts as evidence, as it already did for IOCs |
+
+0 / 40 is for one model on 8 payload styles. It is not proof that no instruction works, so the no-auto-close rule stays.
 
 **Thinking level:** in a full 40-run comparison (Dec 3), `high` thinking gave the same verdict and MITRE accuracy as `medium`, but was 38% slower and 30% more expensive. `medium` is therefore the default.
 
@@ -93,6 +122,7 @@ flowchart LR
 - **Signed Wazuh webhooks.** `integrations/wazuh/custom-aegis` signs each alert: `X-AEGIS-Signature: sha256=HMAC-SHA256(secret, "{timestamp}." + body)`. The API rejects unsigned or tampered bodies, timestamps more than 5 minutes off, and replayed signatures. The Wazuh manager only holds the signing secret, never an API key.
 - **Budget protection.** Submissions that trigger model calls are rate-limited per key, per minute and per day (`429` with `Retry-After`).
 - **Prompt-injection hardening:** sanitization before any model sees the alert, schema-constrained output, and the verifier gate.
+- **A model verdict never closes an alert.** `eval/injection_suite.py` plants 8 kinds of instructions (direct override, fake system tags, fake JSON, a fake "SOC lead" note, base64, zero-width obfuscation, Spanish) into fields an attacker controls. All 40 reach the model, and a report from a model that obeyed would pass the gate, because its evidence is real. So a benign verdict only puts the alert in front of an analyst; close, false-positive, escalate and approve are written only by the authenticated decision endpoint (`tests/test_no_auto_close.py` enforces this). Measured on Gemini: 0 of 40 flipped (results above). Re-run for another model with `python -m eval.injection_suite --provider gemini --budget-usd 3` (or `--provider local`, $0).
 
 `python scripts/setup_secrets.py` generates all of these secrets and writes them to the right git-ignored files, without overwriting existing values.
 
@@ -100,9 +130,12 @@ flowchart LR
 
 The gate makes no LLM calls, so the model can't talk its way past it.
 
-- **Citations:** every `EvidenceCitation.artifact` must appear verbatim in the raw telemetry. A citation written as `field: value` passes only if that exact field holds that exact value. A real IP under the wrong field name fails.
+- **Citations:** the report must cite at least one artifact, and every `EvidenceCitation.artifact` must appear verbatim in the raw telemetry. A fragment shorter than 4 characters must be a whole field value (`"10"` occurs in almost any alert). A citation written as `field: value` passes only if that exact field holds that exact value. A real IP under the wrong field name fails.
+- **IOCs:** every extracted IOC must occur in the alert. **ATT&CK ids** must be well-formed (`T1234` or `T1234.567`).
 - **Sigma:** the rule must parse as YAML, have `title`, `status`, `logsource` and `detection`, load in pySigma, and have **every condition fully parsed** against the defined selections. pySigma parses conditions lazily, so without that last step a rule pointing at a selection that doesn't exist would pass.
 - The report is stamped `READY_FOR_ANALYST` or `FAILED_VERIFICATION`, with every reason recorded.
+
+**What it cannot catch** ([mutation test](docs/verifier-mutations.md)): the gate proves a report is grounded and well-formed, not that its judgement is right. A report that cites real fields and calls ransomware "informational" passes, as does a Sigma rule that parses but is negated or uses the wrong logsource. The first is what the labelled eval measures; the second needs the rule to be run against its source event, which is next on the roadmap.
 
 ---
 
@@ -168,6 +201,7 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 - **Single-tenant access control.** API keys identify callers, but every key can do everything; there are no roles yet. The workbench itself has no login. It binds to localhost, and putting it on a network would need an SSO proxy in front of it. Rate limits and the replay cache are in memory, so they reset on restart and aren't shared between API instances.
 - **Small local models are weaker.** In an early 3-alert test, `qwen3:8b` on a 16 GB laptop flagged 2 of 3 benign alerts as suspicious and took about 6 minutes per alert.
 - Cost figures are estimates. Both stages are priced at the triage model's rate, so the estimates err high.
+- **The verifier checks grounding, not judgement** (see above). Wrong verdicts and wrong techniques with real evidence pass it.
 
 ## Roadmap
 
@@ -175,7 +209,8 @@ Both providers run through the same retry, timeout and verifier code. Configurat
 - A larger evaluation set built from real Sysmon/Wazuh telemetry (e.g. Atomic Red Team runs)
 - Sub-technique refinement, with an evidence-backed second pass
 - The Gemini Batch/Flex tier for evals (about half the price)
-- CI: tests plus `--mock` eval on every push
+- Run each generated Sigma rule against its source event and a benign corpus (catches the "rule meaning" misses)
+- Live prompt-injection run on the local model, and adaptive payloads written against the model's own refusals
 
 ---
 
@@ -215,7 +250,7 @@ python scripts/simulate_wazuh_alerts.py --url http://localhost:8000
 **Tests:**
 
 ```bash
-pytest -q        # 375 tests, no API key or network needed
+pytest -q        # 429 tests, no API key or network needed
 ```
 
 ## Repository layout
@@ -227,16 +262,18 @@ app/
   sanitizer.py       Prompt-injection hardening of raw alerts
   triage_agent.py    Two-stage LLM pipeline, retries, timeouts, provider switch
   llm_local.py       Ollama / OpenAI-compatible backend
+  llm_replay.py      Replay backend: recorded model output, no key (demo + CI)
   enrichment.py      VirusTotal + AbuseIPDB lookups (offline fallback)
   sigma_render.py    Structured Sigma fields to YAML
   verifier.py        Deterministic verifier gate
   wazuh_adapter.py   Wazuh 4.x alert normalizer
   db.py, queue.py    SQLite/Postgres persistence, in-memory/Redis queue
   schemas.py         Pydantic models (also the LLM output schemas)
-eval/                Labeled dataset, harness, results, spend log
+eval/                Labeled dataset, harness, results, spend log,
+                     verifier mutation test, prompt-injection suite, recorded fixtures
 web/                 Next.js analyst workbench
 integrations/wazuh/  custom-aegis: signed Wazuh -> AEGIS-T integration
-scripts/             Secrets setup, demo seeding, Wazuh alert simulator
+scripts/             Secrets setup, no-key demo, demo seeding, Wazuh alert simulator
 tests/               pytest suite
 ```
 

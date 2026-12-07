@@ -36,11 +36,19 @@ GEMINI_IOC_MODEL = "gemini-4-hydrogen"
 GEMINI_TRIAGE_MODEL = "gemini-4-neon"
 
 
+_PROVIDERS = ("gemini", "local", "replay")
+
+
 def llm_provider() -> str:
-    """Active LLM backend: "gemini" (default) or "local" (Ollama / vLLM / LM Studio)."""
+    """Active LLM backend.
+
+    gemini  Google Gemini API (default)
+    local   Ollama / vLLM / LM Studio
+    replay  recorded Gemini output for known alerts — no key, no cost (app.llm_replay)
+    """
     provider = (os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
-    if provider not in ("gemini", "local"):
-        raise ValueError(f"LLM_PROVIDER must be 'gemini' or 'local', got {provider!r}")
+    if provider not in _PROVIDERS:
+        raise ValueError(f"LLM_PROVIDER must be one of {', '.join(_PROVIDERS)}; got {provider!r}")
     return provider
 
 
@@ -68,6 +76,9 @@ def _llm_timeout_ms() -> int:
 
 def _get_client() -> Any:
     global _client, _local_client
+    if llm_provider() == "replay":
+        from app.llm_replay import ReplayClient
+        return ReplayClient()
     if llm_provider() == "local":
         if _local_client is None:
             _local_client = LocalLLMClient()

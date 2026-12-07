@@ -775,7 +775,7 @@ class TestTriageModelOption:
 
     def test_run_case_forwards_model_to_real_triage_alert(self, monkeypatch):
         """When no _triage_fn is provided, triage_model is passed to triage_alert."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import patch
 
         mock_report = _make_report("high", ["T1059.001"])
 

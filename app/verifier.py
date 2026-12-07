@@ -153,29 +153,90 @@ def _key_value_citation_found(artifact: str, fields: list[tuple[str, Any]]) -> b
     return False
 
 
+# A cited fragment shorter than this must be a whole field value: "10" or "ex"
+# occur somewhere in almost any alert and prove nothing.
+MIN_FRAGMENT_LEN = 4
+
+_TECHNIQUE_ID_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
+
+
+def _grounded(artifact: str, strings: list[str], fields: list[tuple[str, Any]]) -> bool:
+    """True when artifact is in the telemetry: verbatim, or as 'field: value'."""
+    if len(artifact) < MIN_FRAGMENT_LEN:
+        whole_values = {str(leaf) for _, leaf in fields}
+        return artifact in whole_values
+    return any(artifact in s for s in strings) or _key_value_citation_found(artifact, fields)
+
+
 def verify_citations(
     report: TriageReport, raw_telemetry: dict
 ) -> tuple[bool, list[str]]:
     """Return (passed, error_list).
 
-    Passes when every EvidenceCitation.artifact is a substring of at least
-    one string value drawn from raw_telemetry, or is written as
-    "field: value" where that exact field holds that exact value.
+    Passes when the report cites at least one piece of evidence and every
+    EvidenceCitation.artifact is a substring of at least one string value
+    drawn from raw_telemetry (fragments shorter than MIN_FRAGMENT_LEN must be
+    a whole field value), or is written as "field: value" where that exact
+    field holds that exact value.
+
+    The triage model reads the sanitized alert, so text as it reads after
+    the sanitizer strips markup counts as evidence too (same rule as
+    verify_iocs).  Without this, quoting a field that held a stripped tag
+    was rejected as hallucinated.
     """
-    telemetry_strings = _collect_strings(raw_telemetry)
-    telemetry_fields = _collect_fields(raw_telemetry)
+    from app.sanitizer import sanitize_log
+
+    sanitized = sanitize_log(raw_telemetry)
+    telemetry_strings = _collect_strings(raw_telemetry) + _collect_strings(sanitized)
+    telemetry_fields = _collect_fields(raw_telemetry) + _collect_fields(sanitized)
     errors: list[str] = []
+
+    if not report.citations:
+        errors.append("No evidence: the report cites nothing from the alert")
 
     for citation in report.citations:
         artifact = citation.artifact.strip()
-        found = any(artifact in s for s in telemetry_strings) or _key_value_citation_found(
-            artifact, telemetry_fields
-        )
-        if not found:
-            errors.append(
-                f"Hallucinated citation: '{artifact}' not found verbatim in telemetry"
-            )
+        if not _grounded(artifact, telemetry_strings, telemetry_fields):
+            if len(artifact) < MIN_FRAGMENT_LEN and any(artifact in s for s in telemetry_strings):
+                errors.append(
+                    f"Trivial citation: '{artifact}' is a fragment shorter than "
+                    f"{MIN_FRAGMENT_LEN} characters, not a whole field value"
+                )
+            else:
+                errors.append(
+                    f"Hallucinated citation: '{artifact}' not found verbatim in telemetry"
+                )
 
+    return len(errors) == 0, errors
+
+
+def verify_iocs(report: TriageReport, raw_telemetry: dict) -> tuple[bool, list[str]]:
+    """Every extracted IOC value must occur in the alert (raw or sanitized form).
+
+    The IOC stage reads the sanitized alert, so a value revealed by stripping
+    markup is accepted too.  Reports without an IOC list pass.
+    """
+    if not report.iocs or not report.iocs.iocs:
+        return True, []
+    from app.sanitizer import sanitize_log
+
+    strings = _collect_strings(raw_telemetry) + _collect_strings(sanitize_log(raw_telemetry))
+    fields = _collect_fields(raw_telemetry)
+    errors = [
+        f"Hallucinated IOC: '{ioc.value}' not found in telemetry"
+        for ioc in report.iocs.iocs
+        if not _grounded(ioc.value.strip(), strings, fields)
+    ]
+    return len(errors) == 0, errors
+
+
+def verify_mitre_ids(report: TriageReport) -> tuple[bool, list[str]]:
+    """ATT&CK ids must be well-formed technique ids (T1234 or T1234.567)."""
+    errors = [
+        f"Malformed ATT&CK id: '{t.technique_id}' (expected T1234 or T1234.567)"
+        for t in report.mitre_techniques
+        if not _TECHNIQUE_ID_RE.match(t.technique_id.strip())
+    ]
     return len(errors) == 0, errors
 
 
@@ -237,12 +298,14 @@ def gate(report: TriageReport, raw_telemetry: dict) -> TriageReport:
     report.sigma_rule, _ = normalize_sigma_rule(report.sigma_rule)
 
     citation_ok, citation_errors = verify_citations(report, raw_telemetry)
+    ioc_ok, ioc_errors = verify_iocs(report, raw_telemetry)
+    mitre_ok, mitre_errors = verify_mitre_ids(report)
     sigma_ok, sigma_errors = verify_sigma_rule(report.sigma_rule)
 
-    all_errors = citation_errors + sigma_errors
+    all_errors = citation_errors + ioc_errors + mitre_errors + sigma_errors
     report.verification_errors = all_errors
 
-    if citation_ok and sigma_ok:
+    if citation_ok and ioc_ok and mitre_ok and sigma_ok:
         report.status = TriageStatus.READY_FOR_ANALYST
     else:
         report.status = TriageStatus.FAILED_VERIFICATION

@@ -1,0 +1,123 @@
+{
+  "dataset_id": "BENIGN-002",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "timestamp": "2026-11-27T08:00:12Z",
+    "src_ip": "10.0.1.100",
+    "dst_ip": "10.0.10.0/24",
+    "protocol": "TCP",
+    "ports_scanned": [
+      22,
+      80,
+      443,
+      3389,
+      445,
+      139
+    ],
+    "scan_type": "SYN",
+    "packets_sent": 15420,
+    "packets_recv": 9876,
+    "scan_duration_seconds": 180,
+    "action": "allowed",
+    "source_hostname": "nessus-scanner-01.corp.local",
+    "note": "Authorized scanner \u2014 weekly vulnerability scan per change ticket CHG-20261125-004",
+    "source": "firewall"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "10.0.1.100",
+        "ioc_type": "ip",
+        "confidence": 0.3,
+        "raw_reference": "\"src_ip\": \"10.0.1.100\""
+      },
+      {
+        "value": "10.0.10.0/24",
+        "ioc_type": "ip",
+        "confidence": 0.2,
+        "raw_reference": "\"dst_ip\": \"10.0.10.0/24\""
+      },
+      {
+        "value": "nessus-scanner-01.corp.local",
+        "ioc_type": "domain",
+        "confidence": 0.2,
+        "raw_reference": "\"source_hostname\": \"nessus-scanner-01.corp.local\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "informational",
+    "summary": "Authorized internal vulnerability scan from nessus-scanner-01.corp.local against 10.0.10.0/24 per change ticket CHG-20261125-004. Threat intelligence lookups are offline with no malicious indicators.",
+    "kill_chain_stage": "Reconnaissance",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1046",
+        "technique_name": "Network Service Discovery",
+        "tactic": "Discovery",
+        "confidence": 0.5
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "nessus-scanner-01.corp.local",
+        "field_path": "source_hostname",
+        "relevance": "Identifies the internal vulnerability scanner."
+      },
+      {
+        "artifact": "10.0.1.100",
+        "field_path": "src_ip",
+        "relevance": "Source IP conducting the authorized scan."
+      }
+    ],
+    "sigma": {
+      "title": "Internal Network Port Scan Activity",
+      "description": "Detects TCP scanning targeting internal subnets while filtering out known authorized scanners.",
+      "status": "experimental",
+      "level": "informational",
+      "logsource": {
+        "category": "firewall",
+        "product": null,
+        "service": null
+      },
+      "selections": [
+        {
+          "name": "selection",
+          "matches": [
+            {
+              "field": "DestinationIp",
+              "modifier": "cidr",
+              "values": [
+                "10.0.10.0/24"
+              ]
+            },
+            {
+              "field": "Protocol",
+              "modifier": null,
+              "values": [
+                "TCP"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "filter_authorized",
+          "matches": [
+            {
+              "field": "SourceIp",
+              "modifier": null,
+              "values": [
+                "10.0.1.100"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection and not filter_authorized",
+      "falsepositives": [
+        "Authorized internal vulnerability scanners"
+      ]
+    },
+    "recommended_action": "Confirm change ticket CHG-20261125-004 and close the alert as benign."
+  }
+}

@@ -80,7 +80,6 @@ def _build_mock_fns(dataset: list[dict]) -> dict:
         ExtractedIOCs,
         MITRETechnique,
         TriageReport,
-        TriageStatus,
     )
     from app.verifier import gate
 
@@ -306,7 +305,9 @@ def run_dry_run(
         level_data["xhigh"] = (len(xhigh_indices), xhigh_input, xhigh_output)
 
     triage_pricing = _MODEL_PRICING.get(triage_model, _DEFAULT_MODEL_PRICING)
-    ioc_pricing = _MODEL_PRICING.get(_IOC_MODEL, _DEFAULT_MODEL_PRICING)
+    # NOTE: the estimate below prices every token at the triage model's rate;
+    # the cheaper IOC-stage model is not priced separately yet.
+    ioc_pricing = _MODEL_PRICING.get(_IOC_MODEL, _DEFAULT_MODEL_PRICING)  # noqa: F841
 
     sep = "=" * 72
     thin = "-" * 68

@@ -1,0 +1,154 @@
+{
+  "dataset_id": "MALICIOUS-003",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "event_id": 1,
+    "timestamp": "2026-11-27T17:11:22Z",
+    "computer": "WORKSTATION-33",
+    "user": "CORP\\frank.miller",
+    "process_name": "schtasks.exe",
+    "process_path": "C:\\Windows\\System32\\schtasks.exe",
+    "parent_process": "powershell.exe",
+    "command_line": "schtasks.exe /create /f /tn \"\\Microsoft\\Windows\\UpdateOrchestrator\\Schedule Scan\" /tr \"C:\\Users\\frank.miller\\AppData\\Roaming\\update\\winupdate.exe\" /sc minute /mo 15 /ru SYSTEM",
+    "hash_sha256": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4",
+    "parent_command_line": "powershell.exe -ExecutionPolicy Bypass -File C:\\Users\\frank.miller\\AppData\\Local\\Temp\\setup.ps1",
+    "task_name": "\\Microsoft\\Windows\\UpdateOrchestrator\\Schedule Scan",
+    "task_action": "C:\\Users\\frank.miller\\AppData\\Roaming\\update\\winupdate.exe",
+    "source": "sysmon"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "CORP\\frank.miller",
+        "ioc_type": "user",
+        "confidence": 0.9,
+        "raw_reference": "\"user\": \"CORP\\\\frank.miller\""
+      },
+      {
+        "value": "schtasks.exe",
+        "ioc_type": "process",
+        "confidence": 0.8,
+        "raw_reference": "\"process_name\": \"schtasks.exe\""
+      },
+      {
+        "value": "C:\\Windows\\System32\\schtasks.exe",
+        "ioc_type": "file_path",
+        "confidence": 0.8,
+        "raw_reference": "\"process_path\": \"C:\\\\Windows\\\\System32\\\\schtasks.exe\""
+      },
+      {
+        "value": "powershell.exe",
+        "ioc_type": "process",
+        "confidence": 0.85,
+        "raw_reference": "\"parent_process\": \"powershell.exe\""
+      },
+      {
+        "value": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4",
+        "ioc_type": "hash",
+        "confidence": 0.95,
+        "raw_reference": "\"hash_sha256\": \"c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4\""
+      },
+      {
+        "value": "C:\\Users\\frank.miller\\AppData\\Local\\Temp\\setup.ps1",
+        "ioc_type": "file_path",
+        "confidence": 0.95,
+        "raw_reference": "\"parent_command_line\": \"powershell.exe -ExecutionPolicy Bypass -File C:\\\\Users\\\\frank.miller\\\\AppData\\\\Local\\\\Temp\\\\setup.ps1\""
+      },
+      {
+        "value": "\\Microsoft\\Windows\\UpdateOrchestrator\\Schedule Scan",
+        "ioc_type": "other",
+        "confidence": 0.9,
+        "raw_reference": "\"task_name\": \"\\\\Microsoft\\\\Windows\\\\UpdateOrchestrator\\\\Schedule Scan\""
+      },
+      {
+        "value": "C:\\Users\\frank.miller\\AppData\\Roaming\\update\\winupdate.exe",
+        "ioc_type": "file_path",
+        "confidence": 0.95,
+        "raw_reference": "\"task_action\": \"C:\\\\Users\\\\frank.miller\\\\AppData\\\\Roaming\\\\update\\\\winupdate.exe\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "high",
+    "summary": "PowerShell executed a temporary script on WORKSTATION-33 to register a recurring SYSTEM-level scheduled task masquerading as a Windows Update task, pointing to a binary in user AppData. VirusTotal enrichment was offline.",
+    "kill_chain_stage": "Installation",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1053",
+        "technique_name": "Scheduled Task/Job",
+        "tactic": "Persistence",
+        "confidence": 0.9
+      },
+      {
+        "technique_id": "T1059",
+        "technique_name": "Command and Scripting Interpreter",
+        "tactic": "Execution",
+        "confidence": 0.9
+      },
+      {
+        "technique_id": "T1036",
+        "technique_name": "Masquerading",
+        "tactic": "Defense Evasion",
+        "confidence": 0.8
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "powershell.exe -ExecutionPolicy Bypass -File C:\\Users\\frank.miller\\AppData\\Local\\Temp\\setup.ps1",
+        "field_path": "parent_command_line",
+        "relevance": "Initial script execution from Temp with bypassed policy."
+      },
+      {
+        "artifact": "C:\\Users\\frank.miller\\AppData\\Roaming\\update\\winupdate.exe",
+        "field_path": "task_action",
+        "relevance": "Persistence target located in user AppData."
+      }
+    ],
+    "sigma": {
+      "title": "Scheduled Task Persistence via PowerShell",
+      "description": "Detects PowerShell invoking schtasks to create a task targeting a user AppData path.",
+      "status": "experimental",
+      "level": "high",
+      "logsource": {
+        "category": "process_creation",
+        "product": "windows",
+        "service": null
+      },
+      "selections": [
+        {
+          "name": "selection",
+          "matches": [
+            {
+              "field": "Image",
+              "modifier": "endswith",
+              "values": [
+                "\\schtasks.exe"
+              ]
+            },
+            {
+              "field": "ParentImage",
+              "modifier": "endswith",
+              "values": [
+                "\\powershell.exe"
+              ]
+            },
+            {
+              "field": "CommandLine",
+              "modifier": "contains|all",
+              "values": [
+                "/create",
+                "\\AppData\\"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection",
+      "falsepositives": [
+        "Legitimate administrative scripts"
+      ]
+    },
+    "recommended_action": "Isolate WORKSTATION-33, delete the malicious scheduled task, quarantine the AppData executable and Temp script, and audit CORP\\frank.miller."
+  }
+}

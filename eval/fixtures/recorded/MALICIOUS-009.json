@@ -1,0 +1,162 @@
+{
+  "dataset_id": "MALICIOUS-009",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "timestamp": "2026-11-27T22:10:00Z",
+    "computer": "FILESERVER-01",
+    "user": "CORP\\ivan.kozlov",
+    "events": [
+      {
+        "event_id": 1,
+        "process_name": "vssadmin.exe",
+        "command_line": "vssadmin.exe delete shadows /all /quiet",
+        "timestamp": "2026-11-27T22:10:00Z"
+      },
+      {
+        "event_id": 1,
+        "process_name": "ransomware.exe",
+        "process_path": "C:\\ProgramData\\ransomware.exe",
+        "command_line": "ransomware.exe --encrypt C:\\Shares --ext .lockbit --delete-originals",
+        "hash_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "timestamp": "2026-11-27T22:10:05Z"
+      }
+    ],
+    "file_rename_events": {
+      "count": 15420,
+      "time_window_seconds": 120,
+      "extensions_renamed_to": [
+        ".lockbit"
+      ],
+      "sample_renames": [
+        "quarterly_report.xlsx -> quarterly_report.xlsx.lockbit",
+        "employee_data.csv -> employee_data.csv.lockbit",
+        "source_code.zip -> source_code.zip.lockbit"
+      ]
+    },
+    "vss_deleted": true,
+    "source": "sysmon"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "CORP\\ivan.kozlov",
+        "ioc_type": "user",
+        "confidence": 0.9,
+        "raw_reference": "\"user\": \"CORP\\\\ivan.kozlov\""
+      },
+      {
+        "value": "vssadmin.exe",
+        "ioc_type": "process",
+        "confidence": 0.85,
+        "raw_reference": "\"process_name\": \"vssadmin.exe\""
+      },
+      {
+        "value": "ransomware.exe",
+        "ioc_type": "process",
+        "confidence": 1.0,
+        "raw_reference": "\"process_name\": \"ransomware.exe\""
+      },
+      {
+        "value": "C:\\ProgramData\\ransomware.exe",
+        "ioc_type": "file_path",
+        "confidence": 1.0,
+        "raw_reference": "\"process_path\": \"C:\\\\ProgramData\\\\ransomware.exe\""
+      },
+      {
+        "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "ioc_type": "hash",
+        "confidence": 1.0,
+        "raw_reference": "\"hash_sha256\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\""
+      },
+      {
+        "value": ".lockbit",
+        "ioc_type": "other",
+        "confidence": 0.95,
+        "raw_reference": "\".lockbit\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "critical",
+    "summary": "Ransomware activity detected on FILESERVER-01 under user CORP\\ivan.kozlov involving shadow copy deletion and mass encryption of 15,420 files with the .lockbit extension. VirusTotal hash enrichment was offline and returned no reputation data.",
+    "kill_chain_stage": "Actions on Objectives",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1490",
+        "technique_name": "Inhibit System Recovery",
+        "tactic": "Impact",
+        "confidence": 0.95
+      },
+      {
+        "technique_id": "T1486",
+        "technique_name": "Data Encrypted for Impact",
+        "tactic": "Impact",
+        "confidence": 0.98
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "vssadmin.exe delete shadows /all /quiet",
+        "field_path": "events[0].command_line",
+        "relevance": "Indicates deletion of volume shadow copies to inhibit recovery."
+      },
+      {
+        "artifact": "ransomware.exe --encrypt C:\\Shares --ext .lockbit --delete-originals",
+        "field_path": "events[1].command_line",
+        "relevance": "Demonstrates active file encryption and deletion of original data."
+      }
+    ],
+    "sigma": {
+      "title": "Ransomware Shadow Copy Deletion and Encryption",
+      "description": "Detects shadow copy deletion or ransomware encryption command-line activity on Windows.",
+      "status": "experimental",
+      "level": "critical",
+      "logsource": {
+        "category": "process_creation",
+        "product": "windows",
+        "service": null
+      },
+      "selections": [
+        {
+          "name": "selection_vss",
+          "matches": [
+            {
+              "field": "Image",
+              "modifier": "endswith",
+              "values": [
+                "\\vssadmin.exe"
+              ]
+            },
+            {
+              "field": "CommandLine",
+              "modifier": "contains|all",
+              "values": [
+                "delete",
+                "shadows"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "selection_encrypt",
+          "matches": [
+            {
+              "field": "CommandLine",
+              "modifier": "contains",
+              "values": [
+                "--encrypt",
+                ".lockbit"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection_vss or selection_encrypt",
+      "falsepositives": [
+        "Authorized administrative backup operations"
+      ]
+    },
+    "recommended_action": "Isolate FILESERVER-01 immediately, disable the CORP\\ivan.kozlov account, terminate ransomware.exe, and initiate incident response and backup restoration procedures."
+  }
+}

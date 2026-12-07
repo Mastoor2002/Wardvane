@@ -1,0 +1,110 @@
+{
+  "dataset_id": "BENIGN-003",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "event_id": 4624,
+    "timestamp": "2026-11-27T09:30:05Z",
+    "computer": "FILESERVER-01",
+    "user": "CORP\\jsmith-admin",
+    "logon_type": 10,
+    "logon_type_description": "RemoteInteractive",
+    "src_ip": "10.1.1.5",
+    "src_hostname": "JUMPHOST-01",
+    "workstation_name": "JUMPHOST-01",
+    "process": "winlogon.exe",
+    "authentication_package": "Kerberos",
+    "event_description": "An account was successfully logged on",
+    "source": "windows_security"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "10.1.1.5",
+        "ioc_type": "ip",
+        "confidence": 0.9,
+        "raw_reference": "\"src_ip\": \"10.1.1.5\""
+      },
+      {
+        "value": "CORP\\jsmith-admin",
+        "ioc_type": "user",
+        "confidence": 0.8,
+        "raw_reference": "\"user\": \"CORP\\\\jsmith-admin\""
+      },
+      {
+        "value": "winlogon.exe",
+        "ioc_type": "process",
+        "confidence": 0.7,
+        "raw_reference": "\"process\": \"winlogon.exe\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "informational",
+    "summary": "Routine administrative RemoteInteractive logon by an admin account from an internal jump host to a file server using Kerberos. Threat intelligence lookups were offline with no malicious indicators.",
+    "kill_chain_stage": "None",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1021",
+        "technique_name": "Remote Services",
+        "tactic": "Lateral Movement",
+        "confidence": 0.4
+      },
+      {
+        "technique_id": "T1078",
+        "technique_name": "Valid Accounts",
+        "tactic": "Defense Evasion",
+        "confidence": 0.4
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "JUMPHOST-01",
+        "field_path": "src_hostname",
+        "relevance": "Indicates logon originated from a designated administrative jump host."
+      },
+      {
+        "artifact": "RemoteInteractive",
+        "field_path": "logon_type_description",
+        "relevance": "Confirms an interactive remote session to the target server."
+      }
+    ],
+    "sigma": {
+      "title": "Remote Interactive Logon from Jump Host",
+      "description": "Audits remote interactive logons originating from administrative jump hosts.",
+      "status": "experimental",
+      "level": "informational",
+      "logsource": {
+        "category": null,
+        "product": "windows",
+        "service": "security"
+      },
+      "selections": [
+        {
+          "name": "selection",
+          "matches": [
+            {
+              "field": "LogonType",
+              "modifier": null,
+              "values": [
+                "10"
+              ]
+            },
+            {
+              "field": "WorkstationName",
+              "modifier": null,
+              "values": [
+                "JUMPHOST-01"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection",
+      "falsepositives": [
+        "Authorized administrative maintenance from jump hosts"
+      ]
+    },
+    "recommended_action": "Close as benign administrative activity unless unauthorized by change management."
+  }
+}

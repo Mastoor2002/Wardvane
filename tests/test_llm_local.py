@@ -12,7 +12,7 @@ from app.llm_local import (
     LocalLLMUnavailable,
     local_model_for,
 )
-from app.schemas import ExtractedIOCs, TriageDraft, TriageReport
+from app.schemas import ExtractedIOCs, TriageDraft
 
 
 class _Cfg:

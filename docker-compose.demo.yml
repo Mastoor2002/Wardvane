@@ -1,0 +1,47 @@
+# One-command demo: API + workbench in replay mode (recorded Gemini output).
+# No API key, no model calls, no cost.
+#
+#   docker compose -f docker-compose.demo.yml up --build
+#   open http://localhost:3000
+#
+# DEMO ONLY.  The API key below is public and both ports are bound to
+# 127.0.0.1.  For real use, run scripts/setup_secrets.py and set your own keys.
+x-demo-key: &demo_key "demo-key-public-replay-mode-only"
+
+services:
+  api:
+    build: .
+    environment:
+      LLM_PROVIDER: replay
+      AEGIS_API_KEYS: "workbench:demo-key-public-replay-mode-only"
+      AEGIS_CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+      DATABASE_URL: "sqlite:////data/aegis_demo.db"
+      VT_API_KEY: ""
+      ABUSEIPDB_API_KEY: ""
+    # Seed the queue with the recorded alerts on first start, then serve.
+    command: >
+      sh -c "[ -f /data/aegis_demo.db ] || python scripts/demo.py --db sqlite:////data/aegis_demo.db;
+             exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    volumes:
+      - demo_data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./web
+    environment:
+      AEGIS_API_URL: "http://api:8000"
+      AEGIS_API_KEY: *demo_key
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  demo_data:

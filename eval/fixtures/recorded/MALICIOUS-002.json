@@ -1,0 +1,142 @@
+{
+  "dataset_id": "MALICIOUS-002",
+  "recorded_from": "Gemini via the production API path (default models), exported from a local aegis_soc.db on 2026-12-04",
+  "raw_log": {
+    "event_id": 1,
+    "timestamp": "2026-11-27T16:02:44Z",
+    "computer": "DC-01",
+    "user": "CORP\\adminservice",
+    "process_name": "procdump64.exe",
+    "process_path": "C:\\Windows\\Temp\\procdump64.exe",
+    "parent_process": "cmd.exe",
+    "command_line": "procdump64.exe -accepteula -ma lsass.exe C:\\Windows\\Temp\\lsass.dmp",
+    "hash_sha256": "5dd07a9e7c9e9d7cf5b7b7a5a4d6e8f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7",
+    "target_process": "lsass.exe",
+    "target_process_id": 844,
+    "output_file": "C:\\Windows\\Temp\\lsass.dmp",
+    "output_file_size_bytes": 85983232,
+    "event_id_10": {
+      "event": "ProcessAccess",
+      "source_image": "C:\\Windows\\Temp\\procdump64.exe",
+      "target_image": "C:\\Windows\\System32\\lsass.exe",
+      "granted_access": "0x1fffff",
+      "call_trace": "ntdll.dll+0x9b0a0|KERNELBASE.dll+0x2847c|procdump64.exe+0x12345"
+    },
+    "source": "sysmon"
+  },
+  "iocs": {
+    "alert_id": "",
+    "iocs": [
+      {
+        "value": "CORP\\adminservice",
+        "ioc_type": "user",
+        "confidence": 0.8,
+        "raw_reference": "\"user\": \"CORP\\adminservice\""
+      },
+      {
+        "value": "procdump64.exe",
+        "ioc_type": "process",
+        "confidence": 0.95,
+        "raw_reference": "\"process_name\": \"procdump64.exe\""
+      },
+      {
+        "value": "C:\\Windows\\Temp\\procdump64.exe",
+        "ioc_type": "file_path",
+        "confidence": 0.95,
+        "raw_reference": "\"process_path\": \"C:\\Windows\\Temp\\procdump64.exe\""
+      },
+      {
+        "value": "5dd07a9e7c9e9d7cf5b7b7a5a4d6e8f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7",
+        "ioc_type": "hash",
+        "confidence": 0.95,
+        "raw_reference": "\"hash_sha256\": \"5dd07a9e7c9e9d7cf5b7b7a5a4d6e8f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7\""
+      },
+      {
+        "value": "lsass.exe",
+        "ioc_type": "process",
+        "confidence": 0.9,
+        "raw_reference": "\"target_process\": \"lsass.exe\""
+      },
+      {
+        "value": "C:\\Windows\\Temp\\lsass.dmp",
+        "ioc_type": "file_path",
+        "confidence": 0.95,
+        "raw_reference": "\"output_file\": \"C:\\Windows\\Temp\\lsass.dmp\""
+      },
+      {
+        "value": "C:\\Windows\\System32\\lsass.exe",
+        "ioc_type": "file_path",
+        "confidence": 0.9,
+        "raw_reference": "\"target_image\": \"C:\\Windows\\System32\\lsass.exe\""
+      }
+    ]
+  },
+  "draft": {
+    "severity": "critical",
+    "summary": "Credential dumping occurred on domain controller DC-01 using procdump64.exe under CORP\\adminservice to dump lsass.exe memory. Threat intelligence enrichment was offline.",
+    "kill_chain_stage": "Actions on Objectives",
+    "mitre_techniques": [
+      {
+        "technique_id": "T1003",
+        "technique_name": "OS Credential Dumping",
+        "tactic": "Credential Access",
+        "confidence": 0.95
+      },
+      {
+        "technique_id": "T1059",
+        "technique_name": "Command and Scripting Interpreter",
+        "tactic": "Execution",
+        "confidence": 0.7
+      }
+    ],
+    "citations": [
+      {
+        "artifact": "procdump64.exe -accepteula -ma lsass.exe C:\\Windows\\Temp\\lsass.dmp",
+        "field_path": "command_line",
+        "relevance": "Shows LSASS memory dump execution."
+      },
+      {
+        "artifact": "C:\\Windows\\System32\\lsass.exe",
+        "field_path": "event_id_10.target_image",
+        "relevance": "Confirms access targeting LSASS."
+      }
+    ],
+    "sigma": {
+      "title": "LSASS Memory Dump via ProcDump",
+      "description": "Detects procdump64.exe targeting lsass.exe to extract credentials.",
+      "status": "experimental",
+      "level": "critical",
+      "logsource": {
+        "category": "process_creation",
+        "product": "windows",
+        "service": null
+      },
+      "selections": [
+        {
+          "name": "selection",
+          "matches": [
+            {
+              "field": "Image",
+              "modifier": "endswith",
+              "values": [
+                "\\procdump64.exe"
+              ]
+            },
+            {
+              "field": "CommandLine",
+              "modifier": "contains",
+              "values": [
+                "lsass.exe"
+              ]
+            }
+          ]
+        }
+      ],
+      "condition": "selection",
+      "falsepositives": [
+        "Authorized administrative troubleshooting"
+      ]
+    },
+    "recommended_action": "Isolate DC-01, remove the dump file, reset CORP\\adminservice and domain credentials, and hunt for lateral movement."
+  }
+}
