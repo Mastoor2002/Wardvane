@@ -81,6 +81,14 @@ python -m eval.run_eval --levels medium --budget-usd 2
 
 A Next.js app for reviewing reports and recording decisions.
 
+**Command screen.** One view of everything in the queue:
+- a radar of your hosts and the outside domains and IPs they touched, with links drawn only where an alert names both ends and lateral movement shown as arrows;
+- a world map of outside IPs, placed by the country AbuseIPDB reports;
+- a live feed of alerts;
+- the pipeline itself, showing how many alerts are at each stage. Click an alert to trace its path through the stages.
+
+![Command screen: network radar, world map of outside indicators, live feed and the pipeline with live counts](docs/screenshots/command.png)
+
 **Evidence view.** The raw alert is shown field by field, with every value the model cited highlighted and numbered. Hovering a citation lights up its evidence, so an analyst can check the AI's claims against the telemetry in seconds instead of trusting them.
 
 ![Evidence view: cited values highlighted in the raw alert, linked to numbered citations](docs/screenshots/evidence.png)
